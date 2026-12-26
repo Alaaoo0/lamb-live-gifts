@@ -34,7 +34,7 @@
     }
     #banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
 
-    /* شريط رموز الهدايا للمشاهدين */
+    /* شريط رموز الهدايا للمشاهدين (يبقى ظاهر دائماً) */
     #giftLegend {
       position: fixed; top: 3%; left: 50%;
       transform: translateX(-50%);
@@ -46,9 +46,7 @@
       padding: 8px 10px;
       z-index: 25;
       color: #fff;
-      transition: opacity 0.35s ease, transform 0.35s ease;
     }
-    #giftLegend.hidden { opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(-25px); }
     .legend-title {
       font-size: 12px; text-align: center; color: #ffe66d;
       margin-bottom: 6px; font-weight: bold;
@@ -71,7 +69,7 @@
     .gift-name { font-weight: bold; color: #fff; font-size: 11px; }
     .gift-action { color: #bde0ff; font-size: 10px; }
 
-    /* لوحة ربط الحساب */
+    /* لوحة ربط الحساب (هي بس اللي تختفي بالضغطتين) */
     #connectPanel {
       position: fixed; bottom: 4%; left: 50%;
       transform: translateX(-50%);
@@ -108,7 +106,7 @@
   <video id="overlay" autoplay muted loop playsinline></video>
   <div id="banner"></div>
 
-  <!-- شريط رموز الهدايا (اضغطي على أي رمز لتجربته فوراً) -->
+  <!-- شريط رموز الهدايا (يبقى ظاهر دائماً) -->
   <div id="giftLegend">
     <div class="legend-title">🎁 ابعت هدية وشوف الخروف شو يعمل (اضغط للتجربة):</div>
     <div class="gift-grid">
@@ -150,13 +148,12 @@
       <button id="connectBtn">ربط الحساب</button>
     </div>
     <div id="statusText">أدخلي اسم الحساب للربط</div>
-    <div id="hintText">ضغطتين سريعتين على الشاشة لإخفاء/إظهار الرموز واللوحة</div>
+    <div id="hintText">ضغطتين سريعتين على الشاشة لإخفاء/إظهار لوحة الربط فقط</div>
   </div>
 
   <script>
     const video = document.getElementById('overlay');
     const banner = document.getElementById('banner');
-    const giftLegend = document.getElementById('giftLegend');
     const panel = document.getElementById('connectPanel');
     const usernameInput = document.getElementById('usernameInput');
     const connectBtn = document.getElementById('connectBtn');
@@ -256,7 +253,6 @@
     document.querySelectorAll('.gift-chip').forEach(chip => {
       chip.addEventListener('click', (e) => {
         e.stopPropagation();
-        // فك قفل الصوت على الهاتف
         bgMusic.play().then(() => {
           bgMusic.pause();
           bgMusic.currentTime = 0;
@@ -319,7 +315,7 @@
       }
     });
 
-    // ضغطتين لإخفاء/إظهار الرموز ولوحة الربط
+    // ✅ الضغطتين يخفوا/يظهروا لوحة الربط فقط (رموز الهدايا تضل ظاهرة دايماً)
     let lastTap = 0;
     document.addEventListener('click', (e) => {
       const tag = e.target.tagName;
@@ -327,7 +323,6 @@
 
       const now = Date.now();
       if (now - lastTap < 350) {
-        giftLegend.classList.toggle('hidden');
         panel.classList.toggle('hidden');
         lastTap = 0;
       } else {
