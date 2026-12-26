@@ -14,7 +14,7 @@
       touch-action: manipulation; user-select: none;
     }
 
-    /* طبقات الفيديو الأساسي (Crossfade Loop بدون ما يبين ينعاد) */
+    /* الفيديو الأساسي (Crossfade Loop بدون قطشة) */
     .base-video {
       position: fixed; inset: 0;
       width: 100vw; height: 100dvh;
@@ -34,7 +34,7 @@
     }
     #giftVideo.visible { opacity: 1; }
 
-    /* زر تفعيل الصوت للهاتف (للموسيقى والكلام وصوت الهدايا) */
+    /* زر تفعيل الصوت */
     #unmuteBtn {
       position: fixed; top: 12px; left: 8px; z-index: 40;
       background: linear-gradient(135deg, #ff6ec4, #7873f5);
@@ -60,7 +60,7 @@
     }
     #banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
 
-    /* قائمة الهدايا صغيرة على اليمين */
+    /* قائمة الهدايا على اليمين */
     #giftLegend {
       position: fixed; top: 12px; right: 8px;
       width: 132px; max-width: 38vw;
@@ -123,17 +123,13 @@
   </style>
 </head>
 <body>
-  <!-- فيديوين أساسيين للوب مخفي بدون قطشة -->
   <video id="baseA" class="base-video" autoplay muted playsinline src="videos/base.mp4"></video>
   <video id="baseB" class="base-video" muted playsinline src="videos/base.mp4" style="opacity:0"></video>
-
-  <!-- فيديو الهدية فوقهم -->
   <video id="giftVideo" playsinline></video>
 
   <div id="banner"></div>
   <button id="unmuteBtn">🔊 تفعيل الصوت</button>
 
-  <!-- قائمة الهدايا -->
   <div id="giftLegend">
     <div class="legend-title">🎁 الهدايا (اضغط للتجربة):</div>
     <div class="gift-grid">
@@ -168,7 +164,6 @@
     </div>
   </div>
 
-  <!-- لوحة ربط الحساب -->
   <div id="connectPanel">
     <div class="row">
       <input id="usernameInput" type="text" placeholder="اسم حساب التيك توك (بدون @)" autocomplete="off" />
@@ -189,7 +184,6 @@
     const connectBtn = document.getElementById('connectBtn');
     const statusText = document.getElementById('statusText');
 
-    // الموسيقى الخفيفة
     const bgMusic = new Audio('/song.mp3');
     bgMusic.loop = true;
     bgMusic.volume = 0.32;
@@ -198,13 +192,11 @@
     let isProcessing = false;
     const queue = [];
 
-    // ✅ إخفاء صوت الفيديو الأساسي نهائياً
+    // إخفاء صوت الفيديو الأساسي
     baseA.muted = true;
     baseB.muted = true;
 
-    // ==========================================
-    // 1) لوب الفيديو الأساسي بدون قطشة (Crossfade)
-    // ==========================================
+    // 1) لوب الفيديو الأساسي بدون قطشة
     let activeBase = baseA;
     let inactiveBase = baseB;
     let baseSwapping = false;
@@ -246,9 +238,7 @@
     baseA.addEventListener('timeupdate', checkBaseLoop);
     baseB.addEventListener('timeupdate', checkBaseLoop);
 
-    // ==========================================
-    // 2) Preload فيديوهات الهدايا حتى ما يبين اختفاء
-    // ==========================================
+    // 2) Preload فيديوهات الهدايا
     const giftFiles = ['rose.mp4', 'laugh.mp4', 'kiss.mp4', 'galaxy.mp4', 'wipe.mp4', 'crown.mp4', 'sing.mp4'];
     function preloadGifts() {
       giftFiles.forEach(file => {
@@ -263,9 +253,7 @@
     }
     setTimeout(preloadGifts, 1000);
 
-    // ==========================================
-    // 3) فك قفل الصوت على الهاتف
-    // ==========================================
+    // 3) فك قفل الصوت
     function unlockAudio() {
       if (audioUnlocked) return;
       audioUnlocked = true;
@@ -296,9 +284,7 @@
     const savedUser = localStorage.getItem('tt_user');
     if (savedUser) usernameInput.value = savedUser;
 
-    // ==========================================
     // 4) الصوت العربي + الكلام اللبناني
-    // ==========================================
     let arabicVoice = null;
     function loadVoices() {
       const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
@@ -331,11 +317,9 @@
     async function runSingSequence(item) {
       const name = (item.nickname || item.username || 'الداعم الغالي').trim();
 
-      // اللافتة: للداعم واسمه فقط
       banner.innerHTML = `🎤 للداعم: <span style="color:#ffe66d">${name}</span> 🎵`;
       banner.classList.add('show');
 
-      // الموسيقى مع الكلام
       bgMusic.currentTime = 0;
       bgMusic.play().catch(() => {});
 
@@ -346,7 +330,6 @@
 
       window.speechSynthesis.cancel();
 
-      // الكلام المطلوب حرفياً
       await speakLine(`يا هلا ويا هلا، بالداعم الغالي ${name}!`, 1.4, 0.95);
       await speakLine(`شو هل هدية الحلوة يا ${name}، فرّحت قلبي الصغير!`, 1.45, 0.95);
       await speakLine(`تِسلم إيديك`, 1.4, 0.95);
@@ -354,9 +337,7 @@
       await new Promise(r => setTimeout(r, 350));
     }
 
-    // ==========================================
     // 5) تشغيل الهدايا بدون اختفاء أو قطشة
-    // ==========================================
     function processQueue() {
       if (isProcessing || queue.length === 0) return;
       isProcessing = true;
@@ -364,12 +345,11 @@
       const item = queue.shift();
       const isSing = item.type === 'sing';
 
-      // نجهز الفيديو وهو لسا مخفي
       giftVideo.classList.remove('visible');
       giftVideo.pause();
       giftVideo.loop = false;
 
-      // ✅ كتم صوت فيديو الغناء sing.mp4 عشان ما يتعارض مع الموسيقى والكلام
+      // كتم صوت فيديو الغناء عشان ما يتعارض مع الموسيقى والكلام
       giftVideo.muted = isSing ? true : false;
       giftVideo.volume = isSing ? 0 : 1.0;
 
@@ -382,11 +362,9 @@
         if (started) return;
         started = true;
 
-        // نطلّع الفيديو بس بعد ما يجهز أول فريم (بدون شاشة سودا أو اختفاء)
         giftVideo.classList.add('visible');
 
         if (isSing) {
-          // فيديو الغناء يضل لوب لين يخلص الكلام والموسيقى
           giftVideo.loop = true;
           giftVideo.play().catch(() => {});
           runSingSequence(item).then(() => {
@@ -402,7 +380,7 @@
         startGift();
       } else {
         giftVideo.addEventListener('loadeddata', startGift, { once: true });
-        setTimeout(startGift, 350); // احتياط
+        setTimeout(startGift, 500);
       }
 
       if (!isSing) {
@@ -418,7 +396,6 @@
       bgMusic.currentTime = 0;
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
-      // إخفاء ناعم لفيديو الهدية ليكشف الفيديو الأساسي وهو شغالcontinuous
       giftVideo.classList.remove('visible');
 
       setTimeout(() => {
@@ -431,7 +408,6 @@
       }, 150);
     }
 
-    // تجربة الهدايا بالضغط على الرموز
     document.querySelectorAll('.gift-chip').forEach(chip => {
       chip.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -492,7 +468,6 @@
       }
     });
 
-    // الضغطتين يخفوا/يظهروا لوحة الربط فقط
     let lastTap = 0;
     document.addEventListener('click', (e) => {
       const tag = e.target.tagName;
