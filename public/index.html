@@ -49,6 +49,7 @@
     const banner = document.getElementById('banner');
     const baseVideo = 'videos/base.mp4';
 
+    // موسيقى لبنانية خفيفة (ارفعي ملف song.mp3 داخل مجلد public)
     const bgMusic = new Audio('/song.mp3');
     bgMusic.loop = true;
     bgMusic.volume = 0.35;
@@ -60,33 +61,52 @@
     video.loop = true;
     video.play().catch(() => {});
 
-    function singForSupporter(nickname, username) {
-      const name = nickname || username || 'الداعم الغالي';
-      banner.innerHTML = `🎤 أغنية حلوة للداعم: <span style="color:#ffe66d">${name}</span> 🎵`;
+    // اختيار صوت عربي (يفضل لبناني إذا متوفر)
+    function pickArabicVoice() {
+      const voices = window.speechSynthesis.getVoices();
+      return (
+        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar-lb')) ||
+        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar-sy')) ||
+        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar-lb')) ||
+        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar')) ||
+        null
+      );
+    }
+
+    function speakLine(text, pitch = 1.4, rate = 0.85, delay = 0) {
+      return new Promise(resolve => {
+        setTimeout(() => {
+          const utter = new SpeechSynthesisUtterance(text);
+          const voice = pickArabicVoice();
+          if (voice) utter.voice = voice;
+          utter.lang = voice && voice.lang ? voice.lang : 'ar-LB';
+          utter.pitch = pitch; // نبرة غنائية حلوة
+          utter.rate = rate;
+          utter.onend = resolve;
+          utter.onerror = resolve;
+          window.speechSynthesis.speak(utter);
+        }, delay);
+      });
+    }
+
+    async function singForSupporter(nickname, username) {
+      const name = (nickname || username || 'الداعم الغالي').trim();
+
+      banner.innerHTML = `🎤 أغنية لبنانية للداعم: <span style="color:#ffe66d">${name}</span> 🎵`;
       banner.classList.add('show');
 
       bgMusic.play().catch(() => {});
 
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
+      if (!('speechSynthesis' in window)) return;
 
-        const line1 = new SpeechSynthesisUtterance(
-          `غنية حلوة، غنية جميلة، للداعم الغالي ${name}! شكراً لك يا ${name}، يا أحلى داعم بالدنيا!`
-        );
-        line1.lang = 'ar-SA';
-        line1.pitch = 1.45;
-        line1.rate = 0.85;
+      window.speechSynthesis.cancel();
 
-        const line2 = new SpeechSynthesisUtterance(
-          `لا لا لا، ${name} هو النجم اليوم! 🎵`
-        );
-        line2.lang = 'ar-SA';
-        line2.pitch = 1.6;
-        line2.rate = 0.9;
-
-        window.speechSynthesis.speak(line1);
-        window.speechSynthesis.speak(line2);
-      }
+      // الكلمات باللهجة اللبنانية
+      await speakLine(`يا هلا ويا هلا، بالداعم الغالي ${name}!`, 1.35, 0.9);
+      await speakLine(`شو هل هدية الحلوة يا ${name}، فرّحت قلب الخروف الصغير!`, 1.45, 0.85);
+      await speakLine(`غنّي معي يا ${name}: لا لا لا لا لا لا!`, 1.6, 0.8);
+      await speakLine(`تِسلم إيديك يا ${name}، الله يخليك يا ${name}!`, 1.4, 0.85);
+      await speakLine(`يا ${name} يا غالي، يا أحلى داعم بالدنيا كلّا! 🎵`, 1.55, 0.8);
     }
 
     function processQueue() {
