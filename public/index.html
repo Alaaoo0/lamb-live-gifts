@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body {
+      margin: 0;
+      background: transparent;
+      overflow: hidden;
+      font-family: 'Arial', sans-serif;
+    }
+    #overlay {
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+    }
+    #banner {
+      position: fixed;
+      bottom: 40px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.8);
+      background: linear-gradient(135deg, #ff6ec4, #7873f5);
+      color: #fff;
+      padding: 14px 28px;
+      border-radius: 40px;
+      font-size: 28px;
+      font-weight: bold;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.4);
+      box-shadow: 0 8px 25px rgba(0,0,0,0.5);
+      opacity: 0;
+      transition: all 0.4s ease;
+      pointer-events: none;
+      text-align: center;
+      border: 3px solid #fff;
+      z-index: 10;
+    }
+    #banner.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+  </style>
+</head>
+<body>
+  <video id="overlay" autoplay muted loop playsinline></video>
+  <div id="banner"></div>
+
+  <script>
+    const video = document.getElementById('overlay');
+    const banner = document.getElementById('banner');
+    const baseVideo = 'videos/base.mp4';
+
+    const bgMusic = new Audio('/song.mp3');
+    bgMusic.loop = true;
+    bgMusic.volume = 0.35;
+
+    let isProcessing = false;
+    const queue = [];
+
+    video.src = baseVideo;
+    video.loop = true;
+    video.play().catch(() => {});
+
+    function singForSupporter(nickname, username) {
+      const name = nickname || username || 'الداعم الغالي';
+      banner.innerHTML = `🎤 أغنية حلوة للداعم: <span style="color:#ffe66d">${name}</span> 🎵`;
+      banner.classList.add('show');
+
+      bgMusic.play().catch(() => {});
+
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+
+        const line1 = new SpeechSynthesisUtterance(
+          `غنية حلوة، غنية جميلة، للداعم الغالي ${name}! شكراً لك يا ${name}، يا أحلى داعم بالدنيا!`
+        );
+        line1.lang = 'ar-SA';
+        line1.pitch = 1.45;
+        line1.rate = 0.85;
+
+        const line2 = new SpeechSynthesisUtterance(
+          `لا لا لا، ${name} هو النجم اليوم! 🎵`
+        );
+        line2.lang = 'ar-SA';
+        line2.pitch = 1.6;
+        line2.rate = 0.9;
+
+        window.speechSynthesis.speak(line1);
+        window.speechSynthesis.speak(line2);
+      }
+    }
+
+    function processQueue() {
+      if (isProcessing || queue.length === 0) return;
+      isProcessing = true;
+
+      const item = queue.shift();
+      video.loop = false;
+      video.src = `videos/${item.video}`;
+      video.currentTime = 0;
+      video.play().catch(() => {});
+
+      if (item.type === 'sing') {
+        singForSupporter(item.nickname, item.username);
+      }
+
+      video.onended = () => {
+        banner.classList.remove('show');
+        bgMusic.pause();
+        bgMusic.currentTime = 0;
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+        isProcessing = false;
+
+        if (queue.length > 0) {
+          processQueue();
+        } else {
+          video.loop = true;
+          video.src = baseVideo;
+          video.currentTime = 0;
+          video.play().catch(() => {});
+        }
+      };
+    }
+
+    const wsProtocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
+    const ws = new WebSocket(wsProtocol + location.host);
+
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      if (data.video) {
+        queue.push(data);
+        processQueue();
+      }
+    };
+  </script>
+</body>
+</html>
