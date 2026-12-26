@@ -15,11 +15,8 @@ const wss = new WebSocketServer({ server });
 app.use(express.static('public'));
 app.use('/videos', express.static('videos'));
 
-const tiktokUsername = process.env.TIKTOK_USERNAME || 'YOUR_TIKTOK_USERNAME';
-const tiktokConnection = new WebcastPushConnection(tiktokUsername, {
-  processInitialData: false,
-  enableExtendedGiftInfo: true
-});
+let tiktokConnection = null;
+let currentUsername = '';
 
 // 100 قلب = ضحك
 const HEART_GIFT_NAMES = ['Heart', 'Heart Me', 'Finger Heart', 'قلب'];
@@ -29,7 +26,6 @@ let heartCounter = 0;
 // 1000 عملة = غناء باسم الداعم
 const SING_THRESHOLD = 1000;
 const userDiamondCounter = new Map();
-
 const userCombo = new Map();
 
 function broadcast(data) {
@@ -40,13 +36,7 @@ function broadcast(data) {
   });
 }
 
-tiktokConnection.connect().then(state => {
-  console.log(`Connected to roomId ${state.roomId}`);
-}).catch(err => {
-  console.error('Connection failed:', err);
-});
-
-tiktokConnection.on('gift', data => {
+function handleGift(data) {
   const giftName = data.giftName || '';
   const user = data.uniqueId || 'supporter';
   const nickname = data.nickname || user;
@@ -100,4 +90,76 @@ tiktokConnection.on('gift', data => {
   if (videoFile) {
     broadcast({ type: 'gift', gift: giftName, video: videoFile });
   }
+}
+
+async function connectToTikTok(rawUsername) {
+  const username = (rawUsername || '').trim().replace(/^@/, '');
+  if (!username) {
+    broadcast({ type: 'status', connected: false, message: 'اكتبي اسم الحساب أولاً' });
+    return;
+  }
+
+  // إذا في اتصال قديم افصليه
+  if (tiktokConnection) {
+    try {
+      await tiktokConnection.disconnect();
+    } catch (e) {
+      console.log('Disconnect warning:', e.message);
+    }
+    tiktokConnection = null;
+  }
+
+  heartCounter = 0;
+  userCombo.clear();
+  userDiamondCounter.clear();
+  currentUsername = username;
+
+  broadcast({ type: 'status', connected: false, connecting: true, username, message: `جاري الاتصال بـ @${username}...` });
+
+  tiktokConnection = new WebcastPushConnection(username, {
+    processInitialData: false,
+    enableExtendedGiftInfo: true
+  });
+
+  tiktokConnection.on('gift', handleGift);
+
+  try {
+    const state = await tiktokConnection.connect();
+    console.log(`Connected to @${username} roomId ${state.roomId}`);
+    broadcast({ type: 'status', connected: true, username, message: `متصل بنجاح مع @${username} ✅` });
+  } catch (err) {
+    console.error('Connection failed:', err.message);
+    broadcast({
+      type: 'status',
+      connected: false,
+      username,
+      message: `فشل الاتصال بـ @${username} (تأكدي إنو الحساب عم يبث لايف الآن)`
+    });
+  }
+}
+
+wss.on('connection', ws => {
+  // إرسال الحالة الحالية عند فتح الصفحة
+  ws.send(JSON.stringify({
+    type: 'status',
+    connected: !!tiktokConnection,
+    username: currentUsername,
+    message: currentUsername ? `متصل بـ @${currentUsername}` : 'أدخلي اسم الحساب للربط'
+  }));
+
+  ws.on('message', msg => {
+    try {
+      const data = JSON.parse(msg);
+      if (data.type === 'connect') {
+        connectToTikTok(data.username);
+      }
+    } catch (e) {
+      console.error('WS message error:', e);
+    }
+  });
 });
+
+// إذا حطيتي TIKTOK_USERNAME بـ Render بيتصل تلقائياً
+if (process.env.TIKTOK_USERNAME) {
+  connectToTikTok(process.env.TIKTOK_USERNAME);
+}
