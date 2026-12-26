@@ -13,35 +13,42 @@
       font-family: 'Arial', sans-serif;
       touch-action: manipulation; user-select: none;
     }
-    #overlay {
+
+    /* الفيديو الأساسي في الخلفية (ما ينقطع أبداً) */
+    #baseVideo {
       position: fixed; inset: 0;
       width: 100vw; height: 100dvh;
       object-fit: cover; background: #000;
+      z-index: 1;
     }
 
-    /* زر تفعيل الصوت إذا الهاتف منع الصوت تلقائياً */
+    /* فيديو الهدية فوقه (Crossfade ناعم بدون قطشة) */
+    #giftVideo {
+      position: fixed; inset: 0;
+      width: 100vw; height: 100dvh;
+      object-fit: cover; background: transparent;
+      z-index: 2;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      pointer-events: none;
+    }
+    #giftVideo.visible { opacity: 1; }
+
+    /* زر تفعيل الصوت */
     #unmuteBtn {
-      position: fixed;
-      top: 12px;
-      left: 8px;
-      z-index: 40;
+      position: fixed; top: 12px; left: 8px; z-index: 40;
       background: linear-gradient(135deg, #ff6ec4, #7873f5);
-      color: #fff;
-      border: 2px solid #fff;
-      border-radius: 30px;
-      padding: 8px 14px;
-      font-size: 13px;
-      font-weight: bold;
-      cursor: pointer;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+      color: #fff; border: 2px solid #fff; border-radius: 30px;
+      padding: 8px 14px; font-size: 13px; font-weight: bold;
+      cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.5);
       display: none;
     }
     #unmuteBtn.show { display: block; }
 
     /* لافتة الداعم */
     #banner {
-      position: fixed; bottom: 20%;
-      left: 50%; transform: translateX(-50%) scale(0.85);
+      position: fixed; bottom: 20%; left: 50%;
+      transform: translateX(-50%) scale(0.85);
       background: linear-gradient(135deg, #ff6ec4, #7873f5);
       color: #fff; padding: 8px 18px; border-radius: 30px;
       font-size: 18px; font-weight: bold;
@@ -53,20 +60,15 @@
     }
     #banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
 
-    /* قائمة الهدايا: صغيرة وعلى اليمين */
+    /* قائمة الهدايا صغيرة على اليمين */
     #giftLegend {
-      position: fixed;
-      top: 12px;
-      right: 8px;
-      width: 132px;
-      max-width: 38vw;
+      position: fixed; top: 12px; right: 8px;
+      width: 132px; max-width: 38vw;
       background: rgba(10, 10, 18, 0.72);
       backdrop-filter: blur(6px);
       border: 1px solid rgba(255,255,255,0.22);
-      border-radius: 12px;
-      padding: 6px;
-      z-index: 25;
-      color: #fff;
+      border-radius: 12px; padding: 6px;
+      z-index: 25; color: #fff;
     }
     .legend-title {
       font-size: 9px; text-align: center; color: #ffe66d;
@@ -77,8 +79,7 @@
       display: flex; align-items: center; gap: 4px;
       background: rgba(255,255,255,0.1);
       border-radius: 8px; padding: 4px 5px;
-      cursor: pointer;
-      border: 1px solid rgba(255,255,255,0.12);
+      cursor: pointer; border: 1px solid rgba(255,255,255,0.12);
       transition: transform 0.1s ease, background 0.2s;
     }
     .gift-chip:active { transform: scale(0.95); background: rgba(255,110,196,0.35); }
@@ -89,8 +90,7 @@
 
     /* لوحة ربط الحساب */
     #connectPanel {
-      position: fixed;
-      bottom: calc(8px + env(safe-area-inset-bottom));
+      position: fixed; bottom: calc(8px + env(safe-area-inset-bottom));
       left: 50%; transform: translateX(-50%);
       width: 90vw; max-width: 340px;
       background: rgba(15, 15, 25, 0.86);
@@ -123,11 +123,16 @@
   </style>
 </head>
 <body>
-  <video id="overlay" autoplay loop playsinline></video>
+  <!-- الفيديو الأساسي (يبقى شغال لوب بالخلفية) -->
+  <video id="baseVideo" autoplay loop playsinline src="videos/base.mp4"></video>
+
+  <!-- فيديو الهدية فوقه -->
+  <video id="giftVideo" playsinline></video>
+
   <div id="banner"></div>
   <button id="unmuteBtn">🔊 تفعيل الصوت</button>
 
-  <!-- قائمة الهدايا على اليمين وصغيرة -->
+  <!-- قائمة الهدايا -->
   <div id="giftLegend">
     <div class="legend-title">🎁 الهدايا (اضغط للتجربة):</div>
     <div class="gift-grid">
@@ -173,53 +178,51 @@
   </div>
 
   <script>
-    const video = document.getElementById('overlay');
+    const baseVideo = document.getElementById('baseVideo');
+    const giftVideo = document.getElementById('giftVideo');
     const banner = document.getElementById('banner');
     const panel = document.getElementById('connectPanel');
     const unmuteBtn = document.getElementById('unmuteBtn');
     const usernameInput = document.getElementById('usernameInput');
     const connectBtn = document.getElementById('connectBtn');
     const statusText = document.getElementById('statusText');
-    const baseVideo = 'videos/base.mp4';
 
     // الموسيقى الخفيفة
     const bgMusic = new Audio('/song.mp3');
     bgMusic.loop = true;
-    bgMusic.volume = 0.35;
+    bgMusic.volume = 0.32;
 
     let isProcessing = false;
     const queue = [];
     let audioUnlocked = false;
 
-    // ✅ تشغيل الفيديو الأساسي بالصوت (بدون كتم)
-    video.muted = false;
-    video.volume = 1.0;
-    video.src = baseVideo;
-
-    function tryPlayVideo() {
-      video.muted = false;
-      video.volume = 1.0;
-      const p = video.play();
+    // تشغيل الفيديو الأساسي أول مرة
+    function startBaseVideo() {
+      baseVideo.muted = false;
+      baseVideo.volume = 1.0;
+      const p = baseVideo.play();
       if (p !== undefined) {
         p.catch(() => {
-          // إذا المتصفح منع الصوت التلقائي، نشغل الفيديو مكتوم مؤقتاً ونظهر زر التفعيل
-          video.muted = true;
-          video.play().catch(() => {});
+          // إذا المتصفح منع الصوت التلقائي
+          baseVideo.muted = true;
+          baseVideo.play().catch(() => {});
           unmuteBtn.classList.add('show');
         });
       }
     }
-    tryPlayVideo();
+    startBaseVideo();
 
-    // ✅ تفعيل الصوت عند أول ضغطة على الهاتف
+    // فك قفل الصوت على الهاتف
     function unlockAudio() {
       if (audioUnlocked) return;
       audioUnlocked = true;
-      video.muted = false;
-      video.volume = 1.0;
-      video.play().catch(() => {});
 
-      // تفعيل الموسيقى (تشغيل/إيقاف سريع لفك القفل)
+      if (!giftVideo.classList.contains('visible')) {
+        baseVideo.muted = false;
+        baseVideo.volume = 1.0;
+        baseVideo.play().catch(() => {});
+      }
+
       bgMusic.play().then(() => {
         bgMusic.pause();
         bgMusic.currentTime = 0;
@@ -232,8 +235,6 @@
       e.stopPropagation();
       unlockAudio();
     });
-
-    // أي لمسة على الشاشة تفك قفل الصوت
     window.addEventListener('pointerdown', unlockAudio, { once: true });
     window.addEventListener('touchstart', unlockAudio, { once: true });
 
@@ -275,7 +276,6 @@
       banner.innerHTML = `🎤 للداعم: <span style="color:#ffe66d">${name}</span> 🎵`;
       banner.classList.add('show');
 
-      // تشغيل الموسيقى مع الكلام وصوت الفيديو سوا
       bgMusic.currentTime = 0;
       bgMusic.play().catch(() => {});
 
@@ -287,40 +287,72 @@
       await speakLine(`تِسلم إيديك يا ${name}، الله يخليك يا ${name}!`, 1.4, 0.95);
     }
 
+    function returnToBase() {
+      // إخفاء لافتة وصوت الغناء
+      banner.classList.remove('show');
+      bgMusic.pause();
+      bgMusic.currentTime = 0;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+      // إخفاء فيديو الهدية بنعومة فوق الفيديو الأساسي (بدون قطشة)
+      giftVideo.classList.remove('visible');
+
+      // إرجاع صوت الفيديو الأساسي (وهو أصلاً شغال لوب بالخلفية)
+      baseVideo.muted = false;
+      baseVideo.volume = 1.0;
+      if (baseVideo.paused) baseVideo.play().catch(() => {});
+
+      // بعد انتهاء الـ crossfade نوقف فيديو الهدية
+      setTimeout(() => {
+        if (!giftVideo.classList.contains('visible')) {
+          giftVideo.pause();
+          giftVideo.removeAttribute('src');
+          giftVideo.load();
+        }
+      }, 220);
+
+      isProcessing = false;
+
+      // إذا في هدية تانية بالطابور شغلها
+      if (queue.length > 0) {
+        processQueue();
+      }
+    }
+
     function processQueue() {
       if (isProcessing || queue.length === 0) return;
       isProcessing = true;
 
       const item = queue.shift();
-      video.loop = false;
-      video.muted = false;   // ✅ صوت فيديو الهدية يشتغل
-      video.volume = 1.0;
-      video.src = `videos/${item.video}`;
-      video.currentTime = 0;
-      video.play().catch(() => {});
 
-      if (item.type === 'sing') {
+      // كتم صوت الفيديو الأساسي مؤقتاً حتى ما يتعارض مع صوت الهدية
+      baseVideo.muted = true;
+
+      // تجهيز فيديو الهدية
+      const isSing = item.type === 'sing';
+
+      // ⚠️ مهم: فيديو الغناء (sing.mp4) نكتم صوته الداخلي حتى ما يتعارض مع الموسيقى والكلام
+      giftVideo.muted = isSing;
+      giftVideo.volume = isSing ? 0 : 1.0;
+
+      giftVideo.src = `videos/${item.video}`;
+      giftVideo.currentTime = 0;
+      giftVideo.classList.add('visible');
+
+      const playPromise = giftVideo.play();
+      if (playPromise !== undefined) {
+        playPromise.catch(() => {
+          // إذا صار منع تشغيل، نكمل عادي
+        });
+      }
+
+      if (isSing) {
         singForSupporter(item.nickname, item.username);
       }
 
-      video.onended = () => {
-        banner.classList.remove('show');
-        bgMusic.pause();
-        bgMusic.currentTime = 0;
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-
-        isProcessing = false;
-        if (queue.length > 0) {
-          processQueue();
-        } else {
-          // الرجوع للفيديو الأساسي بالصوت
-          video.loop = true;
-          video.muted = false;
-          video.volume = 1.0;
-          video.src = baseVideo;
-          video.currentTime = 0;
-          video.play().catch(() => {});
-        }
+      // عند انتهاء فيديو الهدية
+      giftVideo.onended = () => {
+        returnToBase();
       };
     }
 
@@ -328,7 +360,7 @@
     document.querySelectorAll('.gift-chip').forEach(chip => {
       chip.addEventListener('click', (e) => {
         e.stopPropagation();
-        unlockAudio(); // فك قفل الصوت أول شي
+        unlockAudio();
 
         const v = chip.dataset.video;
         const isSing = chip.dataset.type === 'sing';
@@ -367,7 +399,7 @@
     connectWS();
 
     connectBtn.addEventListener('click', () => {
-      unlockAudio(); // فك قفل الصوت عند الربط
+      unlockAudio();
 
       const username = usernameInput.value.trim().replace(/^@/, '');
       if (!username) {
