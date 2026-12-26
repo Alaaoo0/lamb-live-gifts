@@ -1,10 +1,9 @@
 const express = require('express');
-const { WebcastPushConnection } = require('tiktok-live-connector');
 const { WebSocketServer } = require('ws');
 const giftMap = require('./giftMap.json');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 10000;
 
 const server = app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
@@ -28,6 +27,23 @@ const SING_THRESHOLD = 1000;
 const userDiamondCounter = new Map();
 const userCombo = new Map();
 
+// تحميل مكتبة tiktok-live-connector بطريقة تدعم v1 و v2 (ESM)
+let ConnectionClass = null;
+async function loadTikTokLibrary() {
+  if (ConnectionClass) return ConnectionClass;
+
+  const mod = await import('tiktok-live-connector');
+  ConnectionClass =
+    mod.TikTokLiveConnection ||
+    mod.WebcastPushConnection ||
+    (mod.default && (mod.default.TikTokLiveConnection || mod.default.WebcastPushConnection));
+
+  if (!ConnectionClass) {
+    throw new Error('لم يتم العثور على كلاس الاتصال داخل مكتبة tiktok-live-connector');
+  }
+  return ConnectionClass;
+}
+
 function broadcast(data) {
   wss.clients.forEach(client => {
     if (client.readyState === 1) {
@@ -37,11 +53,12 @@ function broadcast(data) {
 }
 
 function handleGift(data) {
-  const giftName = data.giftName || '';
-  const user = data.uniqueId || 'supporter';
-  const nickname = data.nickname || user;
+  // دعم هيكلية البيانات في v1 و v2
+  const giftName = (data.giftName || data.gift?.name || data.giftDetails?.giftName || '').trim();
+  const user = data.uniqueId || data.user?.uniqueId || 'supporter';
+  const nickname = data.nickname || data.user?.nickname || user;
   const repeatCount = data.repeatCount || 1;
-  const diamonds = data.diamondCount || data.giftDetails?.diamondCount || 0;
+  const diamonds = data.diamondCount || data.gift?.diamondCount || data.giftDetails?.diamondCount || 0;
 
   const prevRepeat = userCombo.get(user) || 0;
   let delta = repeatCount - prevRepeat;
@@ -85,10 +102,12 @@ function handleGift(data) {
 
   if (data.repeatEnd) userCombo.delete(user);
 
-  // 3) باقي الهدايا من giftMap
-  const videoFile = giftMap[giftName];
-  if (videoFile) {
-    broadcast({ type: 'gift', gift: giftName, video: videoFile });
+  // 3) باقي الهدايا من giftMap (بدون حساسية لحالة الأحرف)
+  const matchedKey = Object.keys(giftMap).find(
+    k => k.toLowerCase() === giftName.toLowerCase()
+  );
+  if (matchedKey) {
+    broadcast({ type: 'gift', gift: giftName, video: giftMap[matchedKey] });
   }
 }
 
@@ -99,7 +118,6 @@ async function connectToTikTok(rawUsername) {
     return;
   }
 
-  // إذا في اتصال قديم افصليه
   if (tiktokConnection) {
     try {
       await tiktokConnection.disconnect();
@@ -114,32 +132,54 @@ async function connectToTikTok(rawUsername) {
   userDiamondCounter.clear();
   currentUsername = username;
 
-  broadcast({ type: 'status', connected: false, connecting: true, username, message: `جاري الاتصال بـ @${username}...` });
-
-  tiktokConnection = new WebcastPushConnection(username, {
-    processInitialData: false,
-    enableExtendedGiftInfo: true
+  broadcast({
+    type: 'status',
+    connected: false,
+    connecting: true,
+    username,
+    message: `جاري الاتصال بـ @${username}...`
   });
 
-  tiktokConnection.on('gift', handleGift);
-
   try {
+    const Conn = await loadTikTokLibrary();
+
+    tiktokConnection = new Conn(username, {
+      processInitialData: false,
+      enableExtendedGiftInfo: true
+    });
+
+    tiktokConnection.on('gift', handleGift);
+
+    tiktokConnection.on('disconnected', () => {
+      broadcast({
+        type: 'status',
+        connected: false,
+        username,
+        message: `انقطع البث عن @${username}`
+      });
+    });
+
     const state = await tiktokConnection.connect();
-    console.log(`Connected to @${username} roomId ${state.roomId}`);
-    broadcast({ type: 'status', connected: true, username, message: `متصل بنجاح مع @${username} ✅` });
+    console.log(`Connected to @${username} roomId ${state.roomId || 'unknown'}`);
+
+    broadcast({
+      type: 'status',
+      connected: true,
+      username,
+      message: `متصل بنجاح مع @${username} ✅`
+    });
   } catch (err) {
     console.error('Connection failed:', err.message);
     broadcast({
       type: 'status',
       connected: false,
       username,
-      message: `فشل الاتصال بـ @${username} (تأكدي إنو الحساب عم يبث لايف الآن)`
+      message: `فشل الاتصال بـ @${username}: ${err.message}`
     });
   }
 }
 
 wss.on('connection', ws => {
-  // إرسال الحالة الحالية عند فتح الصفحة
   ws.send(JSON.stringify({
     type: 'status',
     connected: !!tiktokConnection,
@@ -159,7 +199,6 @@ wss.on('connection', ws => {
   });
 });
 
-// إذا حطيتي TIKTOK_USERNAME بـ Render بيتصل تلقائياً
 if (process.env.TIKTOK_USERNAME) {
   connectToTikTok(process.env.TIKTOK_USERNAME);
 }
