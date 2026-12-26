@@ -14,13 +14,14 @@
       touch-action: manipulation; user-select: none;
     }
 
-    /* الفيديو الأساسي (Crossfade Loop بدون قطشة) */
+    /* الفيديو الأساسي (Crossfade بدون اختفاء) */
     .base-video {
       position: fixed; inset: 0;
       width: 100vw; height: 100dvh;
       object-fit: cover; background: #000;
       z-index: 1; pointer-events: none;
-      transition: opacity 0.55s linear;
+      transition: opacity 0.28s ease-in-out;
+      will-change: opacity;
     }
 
     /* فيديو الهدية فوقه */
@@ -30,7 +31,7 @@
       object-fit: cover; background: transparent;
       z-index: 2; pointer-events: none;
       opacity: 0;
-      transition: opacity 0.12s linear;
+      transition: opacity 0.10s linear;
     }
     #giftVideo.visible { opacity: 1; }
 
@@ -71,7 +72,7 @@
       z-index: 25; color: #fff;
     }
     .legend-title {
-      font-size: 9px; text-align: center; color: #ffe66d;
+      font-size: 10px; text-align: center; color: #ffe66d;
       margin-bottom: 5px; font-weight: bold;
     }
     .gift-grid { display: flex; flex-direction: column; gap: 4px; }
@@ -123,15 +124,16 @@
   </style>
 </head>
 <body>
-  <video id="baseA" class="base-video" autoplay muted playsinline src="videos/base.mp4"></video>
-  <video id="baseB" class="base-video" muted playsinline src="videos/base.mp4" style="opacity:0"></video>
-  <video id="giftVideo" playsinline></video>
+  <video id="baseA" class="base-video" autoplay muted loop playsinline preload="auto" src="videos/base.mp4"></video>
+  <video id="baseB" class="base-video" muted loop playsinline preload="auto" src="videos/base.mp4" style="opacity:0"></video>
+  <video id="giftVideo" playsinline preload="auto"></video>
 
   <div id="banner"></div>
   <button id="unmuteBtn">🔊 تفعيل الصوت</button>
 
+  <!-- قائمة الهدايا بدون كلمة اضغط للتجربة -->
   <div id="giftLegend">
-    <div class="legend-title">🎁 الهدايا (اضغط للتجربة):</div>
+    <div class="legend-title">🎁 الهدايا:</div>
     <div class="gift-grid">
       <div class="gift-chip" data-video="rose.mp4">
         <span class="gift-emoji">🌹</span>
@@ -192,53 +194,63 @@
     let isProcessing = false;
     const queue = [];
 
-    // إخفاء صوت الفيديو الأساسي
+    // إخفاء صوت الفيديو الأساسي تماماً
     baseA.muted = true;
     baseB.muted = true;
 
-    // 1) لوب الفيديو الأساسي بدون قطشة
+    // ==========================================
+    // 1) لوب الفيديو الأساسي بدون اختفاء أو رفة
+    // ==========================================
     let activeBase = baseA;
     let inactiveBase = baseB;
     let baseSwapping = false;
 
-    baseA.play().catch(() => {});
     baseA.style.opacity = '1';
     baseB.style.opacity = '0';
+    baseA.play().catch(() => {});
 
     function checkBaseLoop() {
       const cur = activeBase;
       if (!cur || baseSwapping) return;
       const dur = cur.duration;
-      if (!dur || isNaN(dur) || dur < 1.2) return;
+      if (!dur || isNaN(dur) || dur < 1.0) return;
 
-      if (cur.currentTime >= dur - 0.55) {
+      // نبدأ التجهيز قبل النهاية بـ 0.45 ثانية
+      if (cur.currentTime >= dur - 0.45) {
         baseSwapping = true;
         const next = inactiveBase;
 
         next.currentTime = 0;
         next.style.opacity = '0';
-        next.play().catch(() => {});
 
-        requestAnimationFrame(() => {
-          cur.style.opacity = '0';
-          next.style.opacity = '1';
-        });
+        const playPromise = next.play();
+        if (playPromise !== undefined) playPromise.catch(() => {});
 
-        activeBase = next;
-        inactiveBase = cur;
-
+        // ننتظر 120ms ليجهز أول فريم بالخلفية قبل نقلب الشفافية
         setTimeout(() => {
-          cur.pause();
-          cur.currentTime = 0;
-          baseSwapping = false;
-        }, 600);
+          requestAnimationFrame(() => {
+            cur.style.opacity = '0';
+            next.style.opacity = '1';
+          });
+
+          activeBase = next;
+          inactiveBase = cur;
+
+          setTimeout(() => {
+            cur.pause();
+            cur.currentTime = 0;
+            baseSwapping = false;
+          }, 420);
+        }, 120);
       }
     }
 
     baseA.addEventListener('timeupdate', checkBaseLoop);
     baseB.addEventListener('timeupdate', checkBaseLoop);
 
+    // ==========================================
     // 2) Preload فيديوهات الهدايا
+    // ==========================================
     const giftFiles = ['rose.mp4', 'laugh.mp4', 'kiss.mp4', 'galaxy.mp4', 'wipe.mp4', 'crown.mp4', 'sing.mp4'];
     function preloadGifts() {
       giftFiles.forEach(file => {
@@ -253,7 +265,9 @@
     }
     setTimeout(preloadGifts, 1000);
 
-    // 3) فك قفل الصوت
+    // ==========================================
+    // 3) فك قفل الصوت على الهاتف
+    // ==========================================
     function unlockAudio() {
       if (audioUnlocked) return;
       audioUnlocked = true;
@@ -284,7 +298,9 @@
     const savedUser = localStorage.getItem('tt_user');
     if (savedUser) usernameInput.value = savedUser;
 
-    // 4) الصوت العربي + الكلام اللبناني
+    // ==========================================
+    // 4) الصوت العربي + كلام الداعم
+    // ==========================================
     let arabicVoice = null;
     function loadVoices() {
       const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
@@ -315,6 +331,7 @@
     }
 
     async function runSingSequence(item) {
+      // ✅ اسم الداعم الحقيقي (وليس اسم الحساب)
       const name = (item.nickname || item.username || 'الداعم الغالي').trim();
 
       banner.innerHTML = `🎤 للداعم: <span style="color:#ffe66d">${name}</span> 🎵`;
@@ -337,7 +354,9 @@
       await new Promise(r => setTimeout(r, 350));
     }
 
-    // 5) تشغيل الهدايا بدون اختفاء أو قطشة
+    // ==========================================
+    // 5) تشغيل الهدايا بدون اختفاء
+    // ==========================================
     function processQueue() {
       if (isProcessing || queue.length === 0) return;
       isProcessing = true;
@@ -408,6 +427,7 @@
       }, 150);
     }
 
+    // أزرار التجربة: تستخدم اسم "داعم تجربة" مو اسم حسابك
     document.querySelectorAll('.gift-chip').forEach(chip => {
       chip.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -418,14 +438,14 @@
         queue.push({
           type: isSing ? 'sing' : 'gift',
           video: v,
-          nickname: savedUser || 'داعم تجربة',
-          username: savedUser || 'tester'
+          nickname: 'داعم تجربة',
+          username: 'tester'
         });
         processQueue();
       });
     });
 
-    // WebSocket
+    // WebSocket مع إعادة اتصال تلقائية
     let ws = null;
     function connectWS() {
       const wsProtocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
@@ -443,7 +463,7 @@
       };
 
       ws.onclose = () => {
-        statusText.textContent = 'انقطع الاتصال... إعادة المحاولة...';
+        statusText.textContent = 'إعادة الاتصال بالسيرفر...';
         statusText.style.color = '#ff6b6b';
         setTimeout(connectWS, 3000);
       };
@@ -464,7 +484,7 @@
       if (ws && ws.readyState === 1) {
         ws.send(JSON.stringify({ type: 'connect', username }));
       } else {
-        statusText.textContent = 'السيرفر لسا عم يصحى... جربي بعد ثواني';
+        statusText.textContent = 'جاري الاتصال بالسيرفر...';
       }
     });
 
