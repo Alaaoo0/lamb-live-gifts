@@ -14,32 +14,32 @@
       touch-action: manipulation; user-select: none;
     }
 
-    /* الفيديو الأساسي في الخلفية (ما ينقطع أبداً) */
-    #baseVideo {
+    /* طبقات الفيديو الأساسي (Crossfade Loop بدون ما يبين ينعاد) */
+    .base-video {
       position: fixed; inset: 0;
       width: 100vw; height: 100dvh;
       object-fit: cover; background: #000;
-      z-index: 1;
+      z-index: 1; pointer-events: none;
+      transition: opacity 0.55s linear;
     }
 
-    /* فيديو الهدية فوقه (Crossfade ناعم بدون قطشة) */
+    /* فيديو الهدية فوقه */
     #giftVideo {
       position: fixed; inset: 0;
       width: 100vw; height: 100dvh;
       object-fit: cover; background: transparent;
-      z-index: 2;
+      z-index: 2; pointer-events: none;
       opacity: 0;
-      transition: opacity 0.18s ease;
-      pointer-events: none;
+      transition: opacity 0.12s linear;
     }
     #giftVideo.visible { opacity: 1; }
 
-    /* زر تفعيل الصوت */
+    /* زر تفعيل الصوت للهاتف (للموسيقى والكلام وصوت الهدايا) */
     #unmuteBtn {
       position: fixed; top: 12px; left: 8px; z-index: 40;
       background: linear-gradient(135deg, #ff6ec4, #7873f5);
       color: #fff; border: 2px solid #fff; border-radius: 30px;
-      padding: 8px 14px; font-size: 13px; font-weight: bold;
+      padding: 7px 12px; font-size: 12px; font-weight: bold;
       cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.5);
       display: none;
     }
@@ -123,10 +123,11 @@
   </style>
 </head>
 <body>
-  <!-- الفيديو الأساسي (يبقى شغال لوب بالخلفية) -->
-  <video id="baseVideo" autoplay loop playsinline src="videos/base.mp4"></video>
+  <!-- فيديوين أساسيين للوب مخفي بدون قطشة -->
+  <video id="baseA" class="base-video" autoplay muted playsinline src="videos/base.mp4"></video>
+  <video id="baseB" class="base-video" muted playsinline src="videos/base.mp4" style="opacity:0"></video>
 
-  <!-- فيديو الهدية فوقه -->
+  <!-- فيديو الهدية فوقهم -->
   <video id="giftVideo" playsinline></video>
 
   <div id="banner"></div>
@@ -178,7 +179,8 @@
   </div>
 
   <script>
-    const baseVideo = document.getElementById('baseVideo');
+    const baseA = document.getElementById('baseA');
+    const baseB = document.getElementById('baseB');
     const giftVideo = document.getElementById('giftVideo');
     const banner = document.getElementById('banner');
     const panel = document.getElementById('connectPanel');
@@ -192,41 +194,91 @@
     bgMusic.loop = true;
     bgMusic.volume = 0.32;
 
+    let audioUnlocked = false;
     let isProcessing = false;
     const queue = [];
-    let audioUnlocked = false;
 
-    // تشغيل الفيديو الأساسي أول مرة
-    function startBaseVideo() {
-      baseVideo.muted = false;
-      baseVideo.volume = 1.0;
-      const p = baseVideo.play();
-      if (p !== undefined) {
-        p.catch(() => {
-          // إذا المتصفح منع الصوت التلقائي
-          baseVideo.muted = true;
-          baseVideo.play().catch(() => {});
-          unmuteBtn.classList.add('show');
+    // ✅ إخفاء صوت الفيديو الأساسي نهائياً
+    baseA.muted = true;
+    baseB.muted = true;
+
+    // ==========================================
+    // 1) لوب الفيديو الأساسي بدون قطشة (Crossfade)
+    // ==========================================
+    let activeBase = baseA;
+    let inactiveBase = baseB;
+    let baseSwapping = false;
+
+    baseA.play().catch(() => {});
+    baseA.style.opacity = '1';
+    baseB.style.opacity = '0';
+
+    function checkBaseLoop() {
+      const cur = activeBase;
+      if (!cur || baseSwapping) return;
+      const dur = cur.duration;
+      if (!dur || isNaN(dur) || dur < 1.2) return;
+
+      if (cur.currentTime >= dur - 0.55) {
+        baseSwapping = true;
+        const next = inactiveBase;
+
+        next.currentTime = 0;
+        next.style.opacity = '0';
+        next.play().catch(() => {});
+
+        requestAnimationFrame(() => {
+          cur.style.opacity = '0';
+          next.style.opacity = '1';
         });
+
+        activeBase = next;
+        inactiveBase = cur;
+
+        setTimeout(() => {
+          cur.pause();
+          cur.currentTime = 0;
+          baseSwapping = false;
+        }, 600);
       }
     }
-    startBaseVideo();
 
-    // فك قفل الصوت على الهاتف
+    baseA.addEventListener('timeupdate', checkBaseLoop);
+    baseB.addEventListener('timeupdate', checkBaseLoop);
+
+    // ==========================================
+    // 2) Preload فيديوهات الهدايا حتى ما يبين اختفاء
+    // ==========================================
+    const giftFiles = ['rose.mp4', 'laugh.mp4', 'kiss.mp4', 'galaxy.mp4', 'wipe.mp4', 'crown.mp4', 'sing.mp4'];
+    function preloadGifts() {
+      giftFiles.forEach(file => {
+        const v = document.createElement('video');
+        v.preload = 'auto';
+        v.muted = true;
+        v.playsInline = true;
+        v.src = 'videos/' + file;
+        v.style.display = 'none';
+        document.body.appendChild(v);
+      });
+    }
+    setTimeout(preloadGifts, 1000);
+
+    // ==========================================
+    // 3) فك قفل الصوت على الهاتف
+    // ==========================================
     function unlockAudio() {
       if (audioUnlocked) return;
       audioUnlocked = true;
-
-      if (!giftVideo.classList.contains('visible')) {
-        baseVideo.muted = false;
-        baseVideo.volume = 1.0;
-        baseVideo.play().catch(() => {});
-      }
 
       bgMusic.play().then(() => {
         bgMusic.pause();
         bgMusic.currentTime = 0;
       }).catch(() => {});
+
+      if ('speechSynthesis' in window) {
+        const u = new SpeechSynthesisUtterance('');
+        window.speechSynthesis.speak(u);
+      }
 
       unmuteBtn.classList.remove('show');
     }
@@ -237,10 +289,16 @@
     });
     window.addEventListener('pointerdown', unlockAudio, { once: true });
     window.addEventListener('touchstart', unlockAudio, { once: true });
+    setTimeout(() => {
+      if (!audioUnlocked) unmuteBtn.classList.add('show');
+    }, 800);
 
     const savedUser = localStorage.getItem('tt_user');
     if (savedUser) usernameInput.value = savedUser;
 
+    // ==========================================
+    // 4) الصوت العربي + الكلام اللبناني
+    // ==========================================
     let arabicVoice = null;
     function loadVoices() {
       const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
@@ -270,90 +328,107 @@
       });
     }
 
-    async function singForSupporter(nickname, username) {
-      const name = (nickname || username || 'الداعم الغالي').trim();
+    async function runSingSequence(item) {
+      const name = (item.nickname || item.username || 'الداعم الغالي').trim();
 
+      // اللافتة: للداعم واسمه فقط
       banner.innerHTML = `🎤 للداعم: <span style="color:#ffe66d">${name}</span> 🎵`;
       banner.classList.add('show');
 
+      // الموسيقى مع الكلام
       bgMusic.currentTime = 0;
       bgMusic.play().catch(() => {});
 
-      if (!('speechSynthesis' in window)) return;
+      if (!('speechSynthesis' in window)) {
+        await new Promise(r => setTimeout(r, 3500));
+        return;
+      }
+
       window.speechSynthesis.cancel();
 
+      // الكلام المطلوب حرفياً
       await speakLine(`يا هلا ويا هلا، بالداعم الغالي ${name}!`, 1.4, 0.95);
       await speakLine(`شو هل هدية الحلوة يا ${name}، فرّحت قلبي الصغير!`, 1.45, 0.95);
-      await speakLine(`تِسلم إيديك يا ${name}، الله يخليك يا ${name}!`, 1.4, 0.95);
+      await speakLine(`تِسلم إيديك`, 1.4, 0.95);
+
+      await new Promise(r => setTimeout(r, 350));
     }
 
-    function returnToBase() {
-      // إخفاء لافتة وصوت الغناء
-      banner.classList.remove('show');
-      bgMusic.pause();
-      bgMusic.currentTime = 0;
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-
-      // إخفاء فيديو الهدية بنعومة فوق الفيديو الأساسي (بدون قطشة)
-      giftVideo.classList.remove('visible');
-
-      // إرجاع صوت الفيديو الأساسي (وهو أصلاً شغال لوب بالخلفية)
-      baseVideo.muted = false;
-      baseVideo.volume = 1.0;
-      if (baseVideo.paused) baseVideo.play().catch(() => {});
-
-      // بعد انتهاء الـ crossfade نوقف فيديو الهدية
-      setTimeout(() => {
-        if (!giftVideo.classList.contains('visible')) {
-          giftVideo.pause();
-          giftVideo.removeAttribute('src');
-          giftVideo.load();
-        }
-      }, 220);
-
-      isProcessing = false;
-
-      // إذا في هدية تانية بالطابور شغلها
-      if (queue.length > 0) {
-        processQueue();
-      }
-    }
-
+    // ==========================================
+    // 5) تشغيل الهدايا بدون اختفاء أو قطشة
+    // ==========================================
     function processQueue() {
       if (isProcessing || queue.length === 0) return;
       isProcessing = true;
 
       const item = queue.shift();
-
-      // كتم صوت الفيديو الأساسي مؤقتاً حتى ما يتعارض مع صوت الهدية
-      baseVideo.muted = true;
-
-      // تجهيز فيديو الهدية
       const isSing = item.type === 'sing';
 
-      // ⚠️ مهم: فيديو الغناء (sing.mp4) نكتم صوته الداخلي حتى ما يتعارض مع الموسيقى والكلام
-      giftVideo.muted = isSing;
+      // نجهز الفيديو وهو لسا مخفي
+      giftVideo.classList.remove('visible');
+      giftVideo.pause();
+      giftVideo.loop = false;
+
+      // ✅ كتم صوت فيديو الغناء sing.mp4 عشان ما يتعارض مع الموسيقى والكلام
+      giftVideo.muted = isSing ? true : false;
       giftVideo.volume = isSing ? 0 : 1.0;
 
-      giftVideo.src = `videos/${item.video}`;
+      giftVideo.src = 'videos/' + item.video;
       giftVideo.currentTime = 0;
-      giftVideo.classList.add('visible');
+      giftVideo.load();
 
-      const playPromise = giftVideo.play();
-      if (playPromise !== undefined) {
-        playPromise.catch(() => {
-          // إذا صار منع تشغيل، نكمل عادي
-        });
-      }
+      let started = false;
+      const startGift = () => {
+        if (started) return;
+        started = true;
 
-      if (isSing) {
-        singForSupporter(item.nickname, item.username);
-      }
+        // نطلّع الفيديو بس بعد ما يجهز أول فريم (بدون شاشة سودا أو اختفاء)
+        giftVideo.classList.add('visible');
 
-      // عند انتهاء فيديو الهدية
-      giftVideo.onended = () => {
-        returnToBase();
+        if (isSing) {
+          // فيديو الغناء يضل لوب لين يخلص الكلام والموسيقى
+          giftVideo.loop = true;
+          giftVideo.play().catch(() => {});
+          runSingSequence(item).then(() => {
+            finishGift();
+          });
+        } else {
+          giftVideo.loop = false;
+          giftVideo.play().catch(() => {});
+        }
       };
+
+      if (giftVideo.readyState >= 2) {
+        startGift();
+      } else {
+        giftVideo.addEventListener('loadeddata', startGift, { once: true });
+        setTimeout(startGift, 350); // احتياط
+      }
+
+      if (!isSing) {
+        giftVideo.onended = () => {
+          finishGift();
+        };
+      }
+    }
+
+    function finishGift() {
+      banner.classList.remove('show');
+      bgMusic.pause();
+      bgMusic.currentTime = 0;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+      // إخفاء ناعم لفيديو الهدية ليكشف الفيديو الأساسي وهو شغالcontinuous
+      giftVideo.classList.remove('visible');
+
+      setTimeout(() => {
+        giftVideo.pause();
+        giftVideo.loop = false;
+        isProcessing = false;
+        if (queue.length > 0) {
+          processQueue();
+        }
+      }, 150);
     }
 
     // تجربة الهدايا بالضغط على الرموز
@@ -374,6 +449,7 @@
       });
     });
 
+    // WebSocket
     let ws = null;
     function connectWS() {
       const wsProtocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
