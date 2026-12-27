@@ -14,6 +14,7 @@
       touch-action: manipulation; user-select: none;
     }
 
+    /* الفيديو الأساسي (Crossfade بدون اختفاء) */
     .base-video {
       position: fixed; inset: 0;
       width: 100vw; height: 100dvh;
@@ -23,6 +24,7 @@
       will-change: opacity;
     }
 
+    /* فيديو الهدية فوقه */
     #giftVideo {
       position: fixed; inset: 0;
       width: 100vw; height: 100dvh;
@@ -33,6 +35,7 @@
     }
     #giftVideo.visible { opacity: 1; }
 
+    /* زر تفعيل الصوت */
     #unmuteBtn {
       position: fixed; top: 12px; left: 8px; z-index: 40;
       background: linear-gradient(135deg, #ff6ec4, #7873f5);
@@ -43,6 +46,7 @@
     }
     #unmuteBtn.show { display: block; }
 
+    /* لافتة الداعم */
     #banner {
       position: fixed; bottom: 20%; left: 50%;
       transform: translateX(-50%) scale(0.85);
@@ -57,6 +61,7 @@
     }
     #banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
 
+    /* قائمة الهدايا على اليمين */
     #giftLegend {
       position: fixed; top: 12px; right: 8px;
       width: 132px; max-width: 38vw;
@@ -84,6 +89,7 @@
     .gift-name { font-weight: bold; color: #fff; font-size: 9px; white-space: nowrap; }
     .gift-action { color: #bde0ff; font-size: 8px; white-space: nowrap; }
 
+    /* لوحة ربط الحساب */
     #connectPanel {
       position: fixed; bottom: calc(8px + env(safe-area-inset-bottom));
       left: 50%; transform: translateX(-50%);
@@ -122,12 +128,10 @@
   <video id="baseB" class="base-video" muted loop playsinline preload="auto" src="videos/base.mp4" style="opacity:0"></video>
   <video id="giftVideo" playsinline preload="auto"></video>
 
-  <audio id="bgMusic" src="/song.mp3" loop playsinline preload="auto"></audio>
-  <audio id="voiceAudio" playsinline preload="auto"></audio>
-
   <div id="banner"></div>
   <button id="unmuteBtn">🔊 تفعيل الصوت</button>
 
+  <!-- قائمة الهدايا بدون كلمة اضغط للتجربة -->
   <div id="giftLegend">
     <div class="legend-title">🎁 الهدايا:</div>
     <div class="gift-grid">
@@ -175,8 +179,6 @@
     const baseA = document.getElementById('baseA');
     const baseB = document.getElementById('baseB');
     const giftVideo = document.getElementById('giftVideo');
-    const bgMusic = document.getElementById('bgMusic');
-    const voiceAudio = document.getElementById('voiceAudio');
     const banner = document.getElementById('banner');
     const panel = document.getElementById('connectPanel');
     const unmuteBtn = document.getElementById('unmuteBtn');
@@ -184,16 +186,21 @@
     const connectBtn = document.getElementById('connectBtn');
     const statusText = document.getElementById('statusText');
 
-    bgMusic.volume = 0.24;
+    const bgMusic = new Audio('/song.mp3');
+    bgMusic.loop = true;
+    bgMusic.volume = 0.32;
 
     let audioUnlocked = false;
     let isProcessing = false;
     const queue = [];
 
+    // إخفاء صوت الفيديو الأساسي تماماً
     baseA.muted = true;
     baseB.muted = true;
 
-    // 1) لوب الفيديو الأساسي بدون اختفاء
+    // ==========================================
+    // 1) لوب الفيديو الأساسي بدون اختفاء أو رفة
+    // ==========================================
     let activeBase = baseA;
     let inactiveBase = baseB;
     let baseSwapping = false;
@@ -208,15 +215,18 @@
       const dur = cur.duration;
       if (!dur || isNaN(dur) || dur < 1.0) return;
 
+      // نبدأ التجهيز قبل النهاية بـ 0.45 ثانية
       if (cur.currentTime >= dur - 0.45) {
         baseSwapping = true;
         const next = inactiveBase;
 
         next.currentTime = 0;
         next.style.opacity = '0';
-        const p = next.play();
-        if (p !== undefined) p.catch(() => {});
 
+        const playPromise = next.play();
+        if (playPromise !== undefined) playPromise.catch(() => {});
+
+        // ننتظر 120ms ليجهز أول فريم بالخلفية قبل نقلب الشفافية
         setTimeout(() => {
           requestAnimationFrame(() => {
             cur.style.opacity = '0';
@@ -238,7 +248,9 @@
     baseA.addEventListener('timeupdate', checkBaseLoop);
     baseB.addEventListener('timeupdate', checkBaseLoop);
 
+    // ==========================================
     // 2) Preload فيديوهات الهدايا
+    // ==========================================
     const giftFiles = ['rose.mp4', 'laugh.mp4', 'kiss.mp4', 'galaxy.mp4', 'wipe.mp4', 'crown.mp4', 'sing.mp4'];
     function preloadGifts() {
       giftFiles.forEach(file => {
@@ -253,9 +265,9 @@
     }
     setTimeout(preloadGifts, 1000);
 
-    // 3) فك قفل الصوت على الهاتف و Web-to-App
-    const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
-
+    // ==========================================
+    // 3) فك قفل الصوت على الهاتف
+    // ==========================================
     function unlockAudio() {
       if (audioUnlocked) return;
       audioUnlocked = true;
@@ -265,11 +277,10 @@
         bgMusic.currentTime = 0;
       }).catch(() => {});
 
-      voiceAudio.src = SILENT_WAV;
-      voiceAudio.play().then(() => {
-        voiceAudio.pause();
-        voiceAudio.currentTime = 0;
-      }).catch(() => {});
+      if ('speechSynthesis' in window) {
+        const u = new SpeechSynthesisUtterance('');
+        window.speechSynthesis.speak(u);
+      }
 
       unmuteBtn.classList.remove('show');
     }
@@ -287,57 +298,65 @@
     const savedUser = localStorage.getItem('tt_user');
     if (savedUser) usernameInput.value = savedUser;
 
-    // 4) تشغيل الكلام عبر ملف MP3 من السيرفر (/tts)
-    function playTtsLine(text) {
+    // ==========================================
+    // 4) الصوت العربي + كلام الداعم
+    // ==========================================
+    let arabicVoice = null;
+    function loadVoices() {
+      const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      arabicVoice =
+        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar-lb')) ||
+        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar-sy')) ||
+        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar')) ||
+        null;
+    }
+    if ('speechSynthesis' in window) {
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    function speakLine(text, pitch = 1.4, rate = 0.95) {
       return new Promise(resolve => {
-        let done = false;
-        const finish = () => {
-          if (done) return;
-          done = true;
-          clearTimeout(safety);
-          voiceAudio.onended = null;
-          voiceAudio.onerror = null;
-          resolve();
-        };
-
-        const safety = setTimeout(finish, 9000);
-
-        voiceAudio.onended = finish;
-        voiceAudio.onerror = finish;
-
-        voiceAudio.volume = 1.0;
-        voiceAudio.src = '/tts?text=' + encodeURIComponent(text) + '&_=' + Date.now();
-
-        const p = voiceAudio.play();
-        if (p !== undefined) {
-          p.catch(() => {
-            setTimeout(finish, 1800);
-          });
-        }
+        if (!('speechSynthesis' in window)) return resolve();
+        const utter = new SpeechSynthesisUtterance(text);
+        if (arabicVoice) utter.voice = arabicVoice;
+        utter.lang = arabicVoice?.lang || 'ar-LB';
+        utter.pitch = pitch;
+        utter.rate = rate;
+        utter.volume = 1.0;
+        utter.onend = resolve;
+        utter.onerror = resolve;
+        window.speechSynthesis.speak(utter);
       });
     }
 
     async function runSingSequence(item) {
+      // ✅ اسم الداعم الحقيقي (وليس اسم الحساب)
       const name = (item.nickname || item.username || 'الداعم الغالي').trim();
 
       banner.innerHTML = `🎤 للداعم: <span style="color:#ffe66d">${name}</span> 🎵`;
       banner.classList.add('show');
 
-      bgMusic.volume = 0.20;
       bgMusic.currentTime = 0;
-      const mp = bgMusic.play();
-      if (mp !== undefined) mp.catch(() => {});
+      bgMusic.play().catch(() => {});
 
-      await playTtsLine(`يا هلا ويا هلا، بالداعم الغالي ${name}!`);
-      await new Promise(r => setTimeout(r, 250));
-      await playTtsLine(`شو هل هدية الحلوة يا ${name}، فرّحت قلبي الصغير!`);
-      await new Promise(r => setTimeout(r, 250));
-      await playTtsLine(`تِسلم إيديك`);
+      if (!('speechSynthesis' in window)) {
+        await new Promise(r => setTimeout(r, 3500));
+        return;
+      }
 
-      await new Promise(r => setTimeout(r, 500));
+      window.speechSynthesis.cancel();
+
+      await speakLine(`يا هلا ويا هلا، بالداعم الغالي ${name}!`, 1.4, 0.95);
+      await speakLine(`شو هل هدية الحلوة يا ${name}، فرّحت قلبي الصغير!`, 1.45, 0.95);
+      await speakLine(`تِسلم إيديك`, 1.4, 0.95);
+
+      await new Promise(r => setTimeout(r, 350));
     }
 
+    // ==========================================
     // 5) تشغيل الهدايا بدون اختفاء
+    // ==========================================
     function processQueue() {
       if (isProcessing || queue.length === 0) return;
       isProcessing = true;
@@ -345,13 +364,11 @@
       const item = queue.shift();
       const isSing = item.type === 'sing';
 
-      giftVideo.onended = null;
-      giftVideo.onerror = null;
-
       giftVideo.classList.remove('visible');
       giftVideo.pause();
+      giftVideo.loop = false;
 
-      giftVideo.loop = isSing;
+      // كتم صوت فيديو الغناء عشان ما يتعارض مع الموسيقى والكلام
       giftVideo.muted = isSing ? true : false;
       giftVideo.volume = isSing ? 0 : 1.0;
 
@@ -374,9 +391,6 @@
           });
         } else {
           giftVideo.loop = false;
-          giftVideo.onended = () => {
-            finishGift();
-          };
           giftVideo.play().catch(() => {});
         }
       };
@@ -385,7 +399,13 @@
         startGift();
       } else {
         giftVideo.addEventListener('loadeddata', startGift, { once: true });
-        setTimeout(startGift, 600);
+        setTimeout(startGift, 500);
+      }
+
+      if (!isSing) {
+        giftVideo.onended = () => {
+          finishGift();
+        };
       }
     }
 
@@ -393,24 +413,21 @@
       banner.classList.remove('show');
       bgMusic.pause();
       bgMusic.currentTime = 0;
-      bgMusic.volume = 0.24;
-
-      voiceAudio.pause();
-      voiceAudio.currentTime = 0;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
 
       giftVideo.classList.remove('visible');
 
       setTimeout(() => {
         giftVideo.pause();
         giftVideo.loop = false;
-        giftVideo.onended = null;
         isProcessing = false;
         if (queue.length > 0) {
           processQueue();
         }
-      }, 180);
+      }, 150);
     }
 
+    // أزرار التجربة: تستخدم اسم "داعم تجربة" مو اسم حسابك
     document.querySelectorAll('.gift-chip').forEach(chip => {
       chip.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -428,6 +445,7 @@
       });
     });
 
+    // WebSocket مع إعادة اتصال تلقائية
     let ws = null;
     function connectWS() {
       const wsProtocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
