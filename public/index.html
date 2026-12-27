@@ -14,7 +14,6 @@
       touch-action: manipulation; user-select: none;
     }
 
-    /* الفيديو الأساسي (Crossfade بدون اختفاء) */
     .base-video {
       position: fixed; inset: 0;
       width: 100vw; height: 100dvh;
@@ -24,7 +23,6 @@
       will-change: opacity;
     }
 
-    /* فيديو الهدية فوقه */
     #giftVideo {
       position: fixed; inset: 0;
       width: 100vw; height: 100dvh;
@@ -35,7 +33,6 @@
     }
     #giftVideo.visible { opacity: 1; }
 
-    /* زر تفعيل الصوت */
     #unmuteBtn {
       position: fixed; top: 12px; left: 8px; z-index: 40;
       background: linear-gradient(135deg, #ff6ec4, #7873f5);
@@ -46,7 +43,6 @@
     }
     #unmuteBtn.show { display: block; }
 
-    /* لافتة الداعم */
     #banner {
       position: fixed; bottom: 20%; left: 50%;
       transform: translateX(-50%) scale(0.85);
@@ -61,7 +57,6 @@
     }
     #banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
 
-    /* قائمة الهدايا على اليمين */
     #giftLegend {
       position: fixed; top: 12px; right: 8px;
       width: 132px; max-width: 38vw;
@@ -89,7 +84,6 @@
     .gift-name { font-weight: bold; color: #fff; font-size: 9px; white-space: nowrap; }
     .gift-action { color: #bde0ff; font-size: 8px; white-space: nowrap; }
 
-    /* لوحة ربط الحساب */
     #connectPanel {
       position: fixed; bottom: calc(8px + env(safe-area-inset-bottom));
       left: 50%; transform: translateX(-50%);
@@ -131,7 +125,6 @@
   <div id="banner"></div>
   <button id="unmuteBtn">🔊 تفعيل الصوت</button>
 
-  <!-- قائمة الهدايا بدون كلمة اضغط للتجربة -->
   <div id="giftLegend">
     <div class="legend-title">🎁 الهدايا:</div>
     <div class="gift-grid">
@@ -194,13 +187,10 @@
     let isProcessing = false;
     const queue = [];
 
-    // إخفاء صوت الفيديو الأساسي تماماً
     baseA.muted = true;
     baseB.muted = true;
 
-    // ==========================================
-    // 1) لوب الفيديو الأساسي بدون اختفاء أو رفة
-    // ==========================================
+    // 1) لوب الفيديو الأساسي بدون اختفاء
     let activeBase = baseA;
     let inactiveBase = baseB;
     let baseSwapping = false;
@@ -215,18 +205,15 @@
       const dur = cur.duration;
       if (!dur || isNaN(dur) || dur < 1.0) return;
 
-      // نبدأ التجهيز قبل النهاية بـ 0.45 ثانية
       if (cur.currentTime >= dur - 0.45) {
         baseSwapping = true;
         const next = inactiveBase;
 
         next.currentTime = 0;
         next.style.opacity = '0';
+        const p = next.play();
+        if (p !== undefined) p.catch(() => {});
 
-        const playPromise = next.play();
-        if (playPromise !== undefined) playPromise.catch(() => {});
-
-        // ننتظر 120ms ليجهز أول فريم بالخلفية قبل نقلب الشفافية
         setTimeout(() => {
           requestAnimationFrame(() => {
             cur.style.opacity = '0';
@@ -248,9 +235,7 @@
     baseA.addEventListener('timeupdate', checkBaseLoop);
     baseB.addEventListener('timeupdate', checkBaseLoop);
 
-    // ==========================================
     // 2) Preload فيديوهات الهدايا
-    // ==========================================
     const giftFiles = ['rose.mp4', 'laugh.mp4', 'kiss.mp4', 'galaxy.mp4', 'wipe.mp4', 'crown.mp4', 'sing.mp4'];
     function preloadGifts() {
       giftFiles.forEach(file => {
@@ -265,9 +250,7 @@
     }
     setTimeout(preloadGifts, 1000);
 
-    // ==========================================
-    // 3) فك قفل الصوت على الهاتف
-    // ==========================================
+    // 3) فك قفل الصوت
     function unlockAudio() {
       if (audioUnlocked) return;
       audioUnlocked = true;
@@ -278,8 +261,11 @@
       }).catch(() => {});
 
       if ('speechSynthesis' in window) {
-        const u = new SpeechSynthesisUtterance('');
-        window.speechSynthesis.speak(u);
+        try {
+          const u = new SpeechSynthesisUtterance(' ');
+          u.volume = 0.01;
+          window.speechSynthesis.speak(u);
+        } catch (e) {}
       }
 
       unmuteBtn.classList.remove('show');
@@ -298,15 +284,15 @@
     const savedUser = localStorage.getItem('tt_user');
     if (savedUser) usernameInput.value = savedUser;
 
-    // ==========================================
     // 4) الصوت العربي + كلام الداعم
-    // ==========================================
     let arabicVoice = null;
     function loadVoices() {
       const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
       arabicVoice =
         voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar-lb')) ||
         voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar-sy')) ||
+        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar-sa')) ||
+        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar-eg')) ||
         voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar')) ||
         null;
     }
@@ -315,48 +301,77 @@
       window.speechSynthesis.onvoiceschanged = loadVoices;
     }
 
-    function speakLine(text, pitch = 1.4, rate = 0.95) {
+    function speakLine(text, pitch = 1.35, rate = 0.92) {
       return new Promise(resolve => {
-        if (!('speechSynthesis' in window)) return resolve();
+        if (!('speechSynthesis' in window)) {
+          // إذا ما في دعم TTS، ننتظر وقت مناسب للجملة
+          return setTimeout(resolve, Math.max(2600, text.length * 85));
+        }
+
+        const startTime = Date.now();
         const utter = new SpeechSynthesisUtterance(text);
         if (arabicVoice) utter.voice = arabicVoice;
-        utter.lang = arabicVoice?.lang || 'ar-LB';
+        utter.lang = arabicVoice?.lang || 'ar-SA';
         utter.pitch = pitch;
         utter.rate = rate;
         utter.volume = 1.0;
-        utter.onend = resolve;
-        utter.onerror = resolve;
-        window.speechSynthesis.speak(utter);
+
+        let finished = false;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(maxWait);
+          resolve();
+        };
+
+        // حد أقصى للجملة حتى ما يعلق
+        const maxWait = setTimeout(finish, Math.max(4200, text.length * 140));
+
+        utter.onend = finish;
+        utter.onerror = () => {
+          // إذا فشل الصوت فوراً، نضل ننتظر مدة الجملة حتى ما تقطع الغنية بسرعة
+          const elapsed = Date.now() - startTime;
+          const minDuration = Math.max(2200, text.length * 75);
+          if (elapsed < minDuration) {
+            setTimeout(finish, minDuration - elapsed);
+          } else {
+            finish();
+          }
+        };
+
+        try {
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          setTimeout(finish, Math.max(2200, text.length * 75));
+        }
       });
     }
 
     async function runSingSequence(item) {
-      // ✅ اسم الداعم الحقيقي (وليس اسم الحساب)
       const name = (item.nickname || item.username || 'الداعم الغالي').trim();
 
       banner.innerHTML = `🎤 للداعم: <span style="color:#ffe66d">${name}</span> 🎵`;
       banner.classList.add('show');
 
       bgMusic.currentTime = 0;
-      bgMusic.play().catch(() => {});
+      const mp = bgMusic.play();
+      if (mp !== undefined) mp.catch(() => {});
 
-      if (!('speechSynthesis' in window)) {
-        await new Promise(r => setTimeout(r, 3500));
-        return;
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        // مهم على الهاتف: مهلة بعد cancel قبل بدء الكلام
+        await new Promise(r => setTimeout(r, 200));
       }
 
-      window.speechSynthesis.cancel();
+      await speakLine(`يا هلا ويا هلا، بالداعم الغالي ${name}!`, 1.35, 0.92);
+      await speakLine(`شو هل هدية الحلوة يا ${name}، فرّحت قلبي الصغير!`, 1.4, 0.92);
+      await speakLine(`تِسلم إيديك`, 1.35, 0.92);
 
-      await speakLine(`يا هلا ويا هلا، بالداعم الغالي ${name}!`, 1.4, 0.95);
-      await speakLine(`شو هل هدية الحلوة يا ${name}، فرّحت قلبي الصغير!`, 1.45, 0.95);
-      await speakLine(`تِسلم إيديك`, 1.4, 0.95);
-
-      await new Promise(r => setTimeout(r, 350));
+      // ثبات بسيط بعد آخر جملة
+      await new Promise(r => setTimeout(r, 900));
     }
 
-    // ==========================================
     // 5) تشغيل الهدايا بدون اختفاء
-    // ==========================================
     function processQueue() {
       if (isProcessing || queue.length === 0) return;
       isProcessing = true;
@@ -364,11 +379,15 @@
       const item = queue.shift();
       const isSing = item.type === 'sing';
 
+      // ✅ مسح أحداث onended القديمة حتى ما تقطع الغنية بسرعة
+      giftVideo.onended = null;
+      giftVideo.onerror = null;
+
       giftVideo.classList.remove('visible');
       giftVideo.pause();
-      giftVideo.loop = false;
 
-      // كتم صوت فيديو الغناء عشان ما يتعارض مع الموسيقى والكلام
+      // ✅ تفعيل اللوب لفيديو الغناء قبل التحميل
+      giftVideo.loop = isSing;
       giftVideo.muted = isSing ? true : false;
       giftVideo.volume = isSing ? 0 : 1.0;
 
@@ -391,6 +410,9 @@
           });
         } else {
           giftVideo.loop = false;
+          giftVideo.onended = () => {
+            finishGift();
+          };
           giftVideo.play().catch(() => {});
         }
       };
@@ -399,13 +421,7 @@
         startGift();
       } else {
         giftVideo.addEventListener('loadeddata', startGift, { once: true });
-        setTimeout(startGift, 500);
-      }
-
-      if (!isSing) {
-        giftVideo.onended = () => {
-          finishGift();
-        };
+        setTimeout(startGift, 600);
       }
     }
 
@@ -420,14 +436,14 @@
       setTimeout(() => {
         giftVideo.pause();
         giftVideo.loop = false;
+        giftVideo.onended = null;
         isProcessing = false;
         if (queue.length > 0) {
           processQueue();
         }
-      }, 150);
+      }, 180);
     }
 
-    // أزرار التجربة: تستخدم اسم "داعم تجربة" مو اسم حسابك
     document.querySelectorAll('.gift-chip').forEach(chip => {
       chip.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -445,7 +461,6 @@
       });
     });
 
-    // WebSocket مع إعادة اتصال تلقائية
     let ws = null;
     function connectWS() {
       const wsProtocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
