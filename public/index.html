@@ -122,6 +122,10 @@
   <video id="baseB" class="base-video" muted loop playsinline preload="auto" src="videos/base.mp4" style="opacity:0"></video>
   <video id="giftVideo" playsinline preload="auto"></video>
 
+  <!-- مشغلات الصوت العادية (تشتغل على Web-to-App مثل الموسيقى تماماً) -->
+  <audio id="bgMusic" src="/song.mp3" loop playsinline preload="auto"></audio>
+  <audio id="voiceAudio" playsinline preload="auto"></audio>
+
   <div id="banner"></div>
   <button id="unmuteBtn">🔊 تفعيل الصوت</button>
 
@@ -172,6 +176,8 @@
     const baseA = document.getElementById('baseA');
     const baseB = document.getElementById('baseB');
     const giftVideo = document.getElementById('giftVideo');
+    const bgMusic = document.getElementById('bgMusic');
+    const voiceAudio = document.getElementById('voiceAudio');
     const banner = document.getElementById('banner');
     const panel = document.getElementById('connectPanel');
     const unmuteBtn = document.getElementById('unmuteBtn');
@@ -179,9 +185,7 @@
     const connectBtn = document.getElementById('connectBtn');
     const statusText = document.getElementById('statusText');
 
-    const bgMusic = new Audio('/song.mp3');
-    bgMusic.loop = true;
-    bgMusic.volume = 0.32;
+    bgMusic.volume = 0.24;
 
     let audioUnlocked = false;
     let isProcessing = false;
@@ -250,23 +254,25 @@
     }
     setTimeout(preloadGifts, 1000);
 
-    // 3) فك قفل الصوت
+    // 3) فك قفل الصوت على الهاتف و Web-to-App
+    const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
     function unlockAudio() {
       if (audioUnlocked) return;
       audioUnlocked = true;
 
+      // تفعيل مشغل الموسيقى
       bgMusic.play().then(() => {
         bgMusic.pause();
         bgMusic.currentTime = 0;
       }).catch(() => {});
 
-      if ('speechSynthesis' in window) {
-        try {
-          const u = new SpeechSynthesisUtterance(' ');
-          u.volume = 0.01;
-          window.speechSynthesis.speak(u);
-        } catch (e) {}
-      }
+      // تفعيل مشغل الكلام (TTS)
+      voiceAudio.src = SILENT_WAV;
+      voiceAudio.play().then(() => {
+        voiceAudio.pause();
+        voiceAudio.currentTime = 0;
+      }).catch(() => {});
 
       unmuteBtn.classList.remove('show');
     }
@@ -284,65 +290,34 @@
     const savedUser = localStorage.getItem('tt_user');
     if (savedUser) usernameInput.value = savedUser;
 
-    // 4) الصوت العربي + كلام الداعم
-    let arabicVoice = null;
-    function loadVoices() {
-      const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-      arabicVoice =
-        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar-lb')) ||
-        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar-sy')) ||
-        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar-sa')) ||
-        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar-eg')) ||
-        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar')) ||
-        null;
-    }
-    if ('speechSynthesis' in window) {
-      loadVoices();
-      window.speechSynthesis.onvoiceschanged = loadVoices;
-    }
-
-    function speakLine(text, pitch = 1.35, rate = 0.92) {
+    // 4) تشغيل الكلام عبر ملف MP3 من السيرفر (/tts)
+    function playTtsLine(text) {
       return new Promise(resolve => {
-        if (!('speechSynthesis' in window)) {
-          // إذا ما في دعم TTS، ننتظر وقت مناسب للجملة
-          return setTimeout(resolve, Math.max(2600, text.length * 85));
-        }
-
-        const startTime = Date.now();
-        const utter = new SpeechSynthesisUtterance(text);
-        if (arabicVoice) utter.voice = arabicVoice;
-        utter.lang = arabicVoice?.lang || 'ar-SA';
-        utter.pitch = pitch;
-        utter.rate = rate;
-        utter.volume = 1.0;
-
-        let finished = false;
+        let done = false;
         const finish = () => {
-          if (finished) return;
-          finished = true;
-          clearTimeout(maxWait);
+          if (done) return;
+          done = true;
+          clearTimeout(safety);
+          voiceAudio.onended = null;
+          voiceAudio.onerror = null;
           resolve();
         };
 
-        // حد أقصى للجملة حتى ما يعلق
-        const maxWait = setTimeout(finish, Math.max(4200, text.length * 140));
+        // حد أقصى احتياطي للجملة
+        const safety = setTimeout(finish, 9000);
 
-        utter.onend = finish;
-        utter.onerror = () => {
-          // إذا فشل الصوت فوراً، نضل ننتظر مدة الجملة حتى ما تقطع الغنية بسرعة
-          const elapsed = Date.now() - startTime;
-          const minDuration = Math.max(2200, text.length * 75);
-          if (elapsed < minDuration) {
-            setTimeout(finish, minDuration - elapsed);
-          } else {
-            finish();
-          }
-        };
+        voiceAudio.onended = finish;
+        voiceAudio.onerror = finish;
 
-        try {
-          window.speechSynthesis.speak(utter);
-        } catch (e) {
-          setTimeout(finish, Math.max(2200, text.length * 75));
+        voiceAudio.volume = 1.0;
+        voiceAudio.src = '/tts?text=' + encodeURIComponent(text) + '&_=' + Date.now();
+
+        const p = voiceAudio.play();
+        if (p !== undefined) {
+          p.catch(() => {
+            // إذا ما قدر يشغل، يكمل بعد مهلة قصيرة
+            setTimeout(finish, 1800);
+          });
         }
       });
     }
@@ -353,22 +328,19 @@
       banner.innerHTML = `🎤 للداعم: <span style="color:#ffe66d">${name}</span> 🎵`;
       banner.classList.add('show');
 
+      // الموسيقى بهدوء والكلام فوقها
+      bgMusic.volume = 0.20;
       bgMusic.currentTime = 0;
       const mp = bgMusic.play();
       if (mp !== undefined) mp.catch(() => {});
 
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        // مهم على الهاتف: مهلة بعد cancel قبل بدء الكلام
-        await new Promise(r => setTimeout(r, 200));
-      }
+      await playTtsLine(`يا هلا ويا هلا، بالداعم الغالي ${name}!`);
+      await new Promise(r => setTimeout(r, 250));
+      await playTtsLine(`شو هل هدية الحلوة يا ${name}، فرّحت قلبي الصغير!`);
+      await new Promise(r => setTimeout(r, 250));
+      await playTtsLine(`تِسلم إيديك`);
 
-      await speakLine(`يا هلا ويا هلا، بالداعم الغالي ${name}!`, 1.35, 0.92);
-      await speakLine(`شو هل هدية الحلوة يا ${name}، فرّحت قلبي الصغير!`, 1.4, 0.92);
-      await speakLine(`تِسلم إيديك`, 1.35, 0.92);
-
-      // ثبات بسيط بعد آخر جملة
-      await new Promise(r => setTimeout(r, 900));
+      await new Promise(r => setTimeout(r, 500));
     }
 
     // 5) تشغيل الهدايا بدون اختفاء
@@ -379,14 +351,13 @@
       const item = queue.shift();
       const isSing = item.type === 'sing';
 
-      // ✅ مسح أحداث onended القديمة حتى ما تقطع الغنية بسرعة
       giftVideo.onended = null;
       giftVideo.onerror = null;
 
       giftVideo.classList.remove('visible');
       giftVideo.pause();
 
-      // ✅ تفعيل اللوب لفيديو الغناء قبل التحميل
+      // فيديو الغناء مكتوم عشان ما يتعارض مع الموسيقى والكلام
       giftVideo.loop = isSing;
       giftVideo.muted = isSing ? true : false;
       giftVideo.volume = isSing ? 0 : 1.0;
@@ -429,7 +400,10 @@
       banner.classList.remove('show');
       bgMusic.pause();
       bgMusic.currentTime = 0;
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      bgMusic.volume = 0.24;
+
+      voiceAudio.pause();
+      voiceAudio.currentTime = 0;
 
       giftVideo.classList.remove('visible');
 
