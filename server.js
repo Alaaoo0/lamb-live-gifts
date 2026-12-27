@@ -11,6 +11,49 @@ const server = app.listen(PORT, () => {
 
 const wss = new WebSocketServer({ server });
 
+// ✅ رابط توليد الكلام العربي (TTS) كملف MP3
+app.get('/tts', async (req, res) => {
+  const text = (req.query.text || '').trim();
+  if (!text) return res.status(400).send('No text');
+
+  const headers = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+  };
+
+  // 1) محاولة StreamElements (صوت عربي Zeina / Maged)
+  const voices = ['Zeina', 'Maged'];
+  for (const voice of voices) {
+    try {
+      const url = `https://api.streamelements.com/kappa/v2/speech?voice=${voice}&text=${encodeURIComponent(text)}`;
+      const r = await fetch(url, { headers });
+      if (r.ok) {
+        const buf = Buffer.from(await r.arrayBuffer());
+        res.set('Content-Type', 'audio/mpeg');
+        res.set('Cache-Control', 'public, max-age=3600');
+        return res.send(buf);
+      }
+    } catch (e) {
+      console.log(`TTS ${voice} failed:`, e.message);
+    }
+  }
+
+  // 2) احتياطي: Google Translate TTS
+  try {
+    const chunk = text.slice(0, 180);
+    const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q=${encodeURIComponent(chunk)}`;
+    const gRes = await fetch(gUrl, { headers });
+    if (gRes.ok) {
+      const buf = Buffer.from(await gRes.arrayBuffer());
+      res.set('Content-Type', 'audio/mpeg');
+      return res.send(buf);
+    }
+  } catch (e) {
+    console.log('Google TTS failed:', e.message);
+  }
+
+  return res.status(500).send('TTS failed');
+});
+
 app.use(express.static('public'));
 app.use('/videos', express.static('videos'));
 
@@ -37,7 +80,6 @@ async function loadTikTokLibrary() {
 
   const mod = await import('tiktok-live-connector');
 
-  // إلغاء مسار EulerStream المدفوع حتى ما يطلع خطأ 401 مزعج
   if (mod.RoomIdRouteConfig) {
     mod.RoomIdRouteConfig.skipFetchRoomIdFromEulerRoute = true;
   }
@@ -62,7 +104,6 @@ function broadcast(data) {
 }
 
 function handleGift(data) {
-  // استخراج البيانات لدعم v1 و v2
   const giftObj = data.gift || {};
   const userObj = data.user || {};
   const giftDetails = data.giftDetails || {};
@@ -77,7 +118,7 @@ function handleGift(data) {
   const uniqueId = userObj.uniqueId || data.uniqueId || '';
   const user = uniqueId || 'supporter';
 
-  // ✅ اسم الداعم الحقيقي (صاحب الهدية) وليس اسم صاحب الحساب
+  // اسم الداعم الحقيقي (صاحب الهدية)
   const nickname =
     userObj.nickname ||
     data.nickname ||
@@ -111,7 +152,7 @@ function handleGift(data) {
     return;
   }
 
-  // 2) أي هدية بقيمة 1000 عملة أو أكثر (أو مجموع الداعم >= 1000) -> sing.mp4 باسمه
+  // 2) أي هدية بقيمة 1000 عملة أو أكثر -> sing.mp4 باسم الداعم
   const prevTotal = userDiamondCounter.get(user) || 0;
   const newTotal = prevTotal + (diamonds * delta);
   const comboValue = diamonds * repeatCount;
