@@ -20,12 +20,12 @@ let isManualDisconnect = false;
 let reconnectTimer = null;
 let isConnecting = false;
 
-// 100 قلب = ضحك
-const HEART_GIFT_NAMES = ['Heart', 'Heart Me', 'Finger Heart', 'قلب'];
+// 100 \u0642\u0644\u0628 = \u0636\u062d\u0643
+const HEART_GIFT_NAMES = ['Heart', 'Heart Me', 'Finger Heart', '\u0642\u0644\u0628'];
 const HEART_THRESHOLD = 100;
 let heartCounter = 0;
 
-// 1000 عملة أو أكثر = غناء باسم الداعم
+// 1000 \u0639\u0645\u0644\u0629 \u0623\u0648 \u0623\u0643\u062b\u0631 = \u063a\u0646\u0627\u0621 \u0628\u0627\u0633\u0645 \u0627\u0644\u062f\u0627\u0639\u0645
 const SING_THRESHOLD = 1000;
 const userDiamondCounter = new Map();
 const userCombo = new Map();
@@ -47,7 +47,7 @@ async function loadTikTokLibrary() {
     (mod.default && (mod.default.TikTokLiveConnection || mod.default.WebcastPushConnection));
 
   if (!ConnectionClass) {
-    throw new Error('لم يتم العثور على كلاس الاتصال داخل المكتبة');
+    throw new Error('\u0644\u0645 \u064a\u062a\u0645 \u0627\u0644\u0639\u062b\u0648\u0631 \u0639\u0644\u0649 \u0643\u0644\u0627\u0633 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u062f\u0627\u062e\u0644 \u0627\u0644\u0645\u0643\u062a\u0628\u0629');
   }
   return ConnectionClass;
 }
@@ -79,7 +79,7 @@ function handleGift(data) {
     userObj.nickname ||
     data.nickname ||
     uniqueId ||
-    'الداعم الغالي';
+    '\u0627\u0644\u062f\u0627\u0639\u0645 \u0627\u0644\u063a\u0627\u0644\u064a';
 
   const repeatCount = data.repeatCount || 1;
   const diamonds =
@@ -93,7 +93,7 @@ function handleGift(data) {
   if (delta <= 0) delta = 1;
   userCombo.set(user, repeatCount);
 
-  // 1) هدية القلب: تجميع حتى 100 -> laugh.mp4
+  // 1) \u0647\u062f\u064a\u0629 \u0627\u0644\u0642\u0644\u0628: \u062a\u062c\u0645\u064a\u0639 \u062d\u062a\u0649 100 -> laugh.mp4
   if (HEART_GIFT_NAMES.some(n => giftName.toLowerCase() === n.toLowerCase())) {
     heartCounter += delta;
     console.log(`Heart count: ${heartCounter}/${HEART_THRESHOLD}`);
@@ -108,7 +108,7 @@ function handleGift(data) {
     return;
   }
 
-  // 2) أي هدية بقيمة 1000 عملة أو أكثر -> sing.mp4 باسمه
+  // 2) \u0623\u064a \u0647\u062f\u064a\u0629 \u0628\u0642\u064a\u0645\u0629 1000 \u0639\u0645\u0644\u0629 \u0623\u0648 \u0623\u0643\u062b\u0631 -> sing.mp4 \u0628\u0627\u0633\u0645\u0647
   const prevTotal = userDiamondCounter.get(user) || 0;
   const newTotal = prevTotal + (diamonds * delta);
   const comboValue = diamonds * repeatCount;
@@ -132,13 +132,27 @@ function handleGift(data) {
 
   if (data.repeatEnd) userCombo.delete(user);
 
-  // 3) باقي الهدايا من giftMap
+  // 3) \u0628\u0627\u0642\u064a \u0627\u0644\u0647\u062f\u0627\u064a\u0627 \u0645\u0646 giftMap
   const matchedKey = Object.keys(giftMap).find(
     k => k.toLowerCase() === giftName.toLowerCase()
   );
   if (matchedKey) {
     broadcast({ type: 'gift', gift: giftName, video: giftMap[matchedKey] });
   }
+}
+
+// \u0645\u0631\u062d\u0628\u0627 = \u064a\u0623\u0634\u0631 \u0628\u0625\u064a\u062f\u0647
+let lastWave = 0;
+
+function handleChat(data) {
+  const text = (data.comment || data.content || '').toLowerCase();
+  if (!['\u0645\u0631\u062d\u0628\u0627', '\u0645\u0631\u062d\u0628\u062a\u064a\u0646', 'hello'].some(w => text.includes(w))) return;
+
+  // \u0645\u0631\u0629 \u0643\u0644 15 \u062b\u0627\u0646\u064a\u0629 \u062d\u062a\u0649 \u0645\u0627 \u064a\u062a\u0643\u062f\u0633\u0648\u0627 \u0627\u0644\u0641\u064a\u062f\u064a\u0648\u0647\u0627\u062a
+  if (Date.now() - lastWave < 15000) return;
+  lastWave = Date.now();
+
+  broadcast({ type: 'gift', video: 'wave.mp4' });
 }
 
 function scheduleReconnect(username) {
@@ -156,7 +170,7 @@ function scheduleReconnect(username) {
 async function connectToTikTok(rawUsername, isAutoRetry = false) {
   const username = (rawUsername || '').trim().replace(/^@/, '');
   if (!username) {
-    broadcast({ type: 'status', connected: false, message: 'اكتبي اسم الحساب أولاً' });
+    broadcast({ type: 'status', connected: false, message: '\u0627\u0643\u062a\u0628\u064a \u0627\u0633\u0645 \u0627\u0644\u062d\u0633\u0627\u0628 \u0623\u0648\u0644\u0627\u064b' });
     return;
   }
 
@@ -189,7 +203,7 @@ async function connectToTikTok(rawUsername, isAutoRetry = false) {
       connected: false,
       connecting: true,
       username,
-      message: `جاري الاتصال بـ @${username}...`
+      message: `\u062c\u0627\u0631\u064a \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u0628\u0640 @${username}...`
     });
   }
 
@@ -202,6 +216,7 @@ async function connectToTikTok(rawUsername, isAutoRetry = false) {
     });
 
     tiktokConnection.on('gift', handleGift);
+    tiktokConnection.on('chat', handleChat);
 
     tiktokConnection.on('disconnected', () => {
       console.log(`Disconnected from @${username}`);
@@ -209,7 +224,7 @@ async function connectToTikTok(rawUsername, isAutoRetry = false) {
         type: 'status',
         connected: false,
         username,
-        message: `انقطع البث عن @${username}... جاري إعادة الاتصال`
+        message: `\u0627\u0646\u0642\u0637\u0639 \u0627\u0644\u0628\u062b \u0639\u0646 @${username}... \u062c\u0627\u0631\u064a \u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0627\u062a\u0635\u0627\u0644`
       });
       scheduleReconnect(username);
     });
@@ -220,7 +235,7 @@ async function connectToTikTok(rawUsername, isAutoRetry = false) {
         type: 'status',
         connected: false,
         username,
-        message: `انتهى بث @${username}`
+        message: `\u0627\u0646\u062a\u0647\u0649 \u0628\u062b @${username}`
       });
       currentUsername = '';
     });
@@ -232,7 +247,7 @@ async function connectToTikTok(rawUsername, isAutoRetry = false) {
       type: 'status',
       connected: true,
       username,
-      message: `متصل بنجاح مع @${username} ✅`
+      message: `\u0645\u062a\u0635\u0644 \u0628\u0646\u062c\u0627\u062d \u0645\u0639 @${username} \u2705`
     });
   } catch (err) {
     console.error('Connection failed:', err.message);
@@ -240,7 +255,7 @@ async function connectToTikTok(rawUsername, isAutoRetry = false) {
       type: 'status',
       connected: false,
       username,
-      message: `جاري المحاولة مع @${username}...`
+      message: `\u062c\u0627\u0631\u064a \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629 \u0645\u0639 @${username}...`
     });
     scheduleReconnect(username);
   } finally {
@@ -254,8 +269,8 @@ wss.on('connection', ws => {
     connected: !!tiktokConnection,
     username: currentUsername,
     message: currentUsername
-      ? (tiktokConnection ? `متصل بـ @${currentUsername}` : `جاري إعادة الاتصال بـ @${currentUsername}...`)
-      : 'أدخلي اسم الحساب للربط'
+      ? (tiktokConnection ? `\u0645\u062a\u0635\u0644 \u0628\u0640 @${currentUsername}` : `\u062c\u0627\u0631\u064a \u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u0628\u0640 @${currentUsername}...`)
+      : '\u0623\u062f\u062e\u0644\u064a \u0627\u0633\u0645 \u0627\u0644\u062d\u0633\u0627\u0628 \u0644\u0644\u0631\u0628\u0637'
   }));
 
   ws.on('message', msg => {
