@@ -37,7 +37,6 @@ async function loadTikTokLibrary() {
 
   const mod = await import('tiktok-live-connector');
 
-  // إلغاء مسار EulerStream المدفوع حتى ما يطلع خطأ 401 مزعج
   if (mod.RoomIdRouteConfig) {
     mod.RoomIdRouteConfig.skipFetchRoomIdFromEulerRoute = true;
   }
@@ -62,7 +61,6 @@ function broadcast(data) {
 }
 
 function handleGift(data) {
-  // استخراج البيانات لدعم v1 و v2
   const giftObj = data.gift || {};
   const userObj = data.user || {};
   const giftDetails = data.giftDetails || {};
@@ -77,7 +75,6 @@ function handleGift(data) {
   const uniqueId = userObj.uniqueId || data.uniqueId || '';
   const user = uniqueId || 'supporter';
 
-  // ✅ اسم الداعم الحقيقي (صاحب الهدية) وليس اسم صاحب الحساب
   const nickname =
     userObj.nickname ||
     data.nickname ||
@@ -111,7 +108,7 @@ function handleGift(data) {
     return;
   }
 
-  // 2) أي هدية بقيمة 1000 عملة أو أكثر (أو مجموع الداعم >= 1000) -> sing.mp4 باسمه
+  // 2) أي هدية بقيمة 1000 عملة أو أكثر -> sing.mp4 باسمه
   const prevTotal = userDiamondCounter.get(user) || 0;
   const newTotal = prevTotal + (diamonds * delta);
   const comboValue = diamonds * repeatCount;
