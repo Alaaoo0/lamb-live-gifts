@@ -435,5 +435,45 @@
       }
     });
   </script>
+<script>
+(() => {
+  const box = document.getElementById('giftLegend');
+  const handle = box.querySelector('.legend-title');
+  handle.style.cssText += ';cursor:move;touch-action:none;padding:6px 0';
+  const zoom = () => Number(box.style.getPropertyValue('--gz')) || 1;
+  let dx = 0, dy = 0, dragging = false;
+
+  function place(x, y) {
+    const area = document.body.getBoundingClientRect();
+    const r = box.getBoundingClientRect();
+    x = Math.max(0, Math.min(x, area.width - r.width));
+    y = Math.max(0, Math.min(y, area.height - r.height));
+    box.style.right = 'auto';
+    box.style.left = (x / zoom()) + 'px';
+    box.style.top = (y / zoom()) + 'px';
+    return [x, y];
+  }
+
+  handle.addEventListener('pointerdown', e => {
+    const r = box.getBoundingClientRect();
+    dx = e.clientX - r.left;
+    dy = e.clientY - r.top;
+    dragging = true;
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const area = document.body.getBoundingClientRect();
+    const p = place(e.clientX - area.left - dx, e.clientY - area.top - dy);
+    localStorage.setItem('gift_pos', JSON.stringify(p));
+  });
+  const stop = () => { dragging = false; };
+  handle.addEventListener('pointerup', stop);
+  handle.addEventListener('pointercancel', stop);
+
+  const saved = JSON.parse(localStorage.getItem('gift_pos') || 'null');
+  if (saved) place(saved[0], saved[1]);
+})();
+</script>
 </body>
 </html>
