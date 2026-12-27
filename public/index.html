@@ -342,6 +342,15 @@
         giftVideo.play().catch(() => {});
         if (isSing) {
           runSingSequence(item).then(finishGift);
+        } else if (item.greet) {
+          banner.textContent = '\ud83d\udc4b \u0623\u0647\u0644\u0627 ' + item.greet;
+          banner.classList.add('show');
+          const ended = new Promise(r => { giftVideo.onended = r; setTimeout(r, 10000); });
+          const said = Promise.race([
+            speakLine('\u0623\u0647\u0644\u0627 \u0648\u0633\u0647\u0644\u0627 ' + item.greet),
+            new Promise(r => setTimeout(r, 6000))
+          ]);
+          Promise.all([ended, said]).then(finishGift);
         } else {
           giftVideo.onended = finishGift;
         }
