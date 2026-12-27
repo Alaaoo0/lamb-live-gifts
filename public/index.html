@@ -327,7 +327,7 @@
       giftVideo.classList.remove('visible');
       giftVideo.pause();
       giftVideo.loop = false;
-      giftVideo.muted = isSing;
+      giftVideo.muted = isSing || !!item.greet;
       giftVideo.volume = isSing ? 0 : 1.0;
       giftVideo.src = 'videos/' + item.video;
       giftVideo.currentTime = 0;
