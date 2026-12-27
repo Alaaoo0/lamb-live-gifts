@@ -122,7 +122,6 @@
   <video id="baseB" class="base-video" muted loop playsinline preload="auto" src="videos/base.mp4" style="opacity:0"></video>
   <video id="giftVideo" playsinline preload="auto"></video>
 
-  <!-- مشغلات الصوت العادية (تشتغل على Web-to-App مثل الموسيقى تماماً) -->
   <audio id="bgMusic" src="/song.mp3" loop playsinline preload="auto"></audio>
   <audio id="voiceAudio" playsinline preload="auto"></audio>
 
@@ -185,7 +184,7 @@
     const connectBtn = document.getElementById('connectBtn');
     const statusText = document.getElementById('statusText');
 
-    bgMusic.volume = 0.24;
+    bgMusic.volume = 0.22;
 
     let audioUnlocked = false;
     let isProcessing = false;
@@ -193,6 +192,74 @@
 
     baseA.muted = true;
     baseB.muted = true;
+
+    // ==========================================
+    // ✅ تحويل اسم الداعم لنطق عربي سليم
+    // ==========================================
+    const COMMON_NAMES = {
+      ahmed: 'أحمد', ahmad: 'أحمد', mohamed: 'محمد', mohammed: 'محمد', muhammad: 'محمد',
+      ali: 'علي', omar: 'عمر', khaled: 'خالد', hassan: 'حسن', hussein: 'حسين',
+      sara: 'سارة', saraa: 'سارة', nour: 'نور', noor: 'نور', maria: 'ماريا', maryam: 'مريم',
+      lina: 'لينا', lama: 'لمى', hala: 'هالة', rania: 'رانيا', dana: 'دانا',
+      nova: 'نوفا', john: 'جون', michael: 'مايكل', david: 'دافيد', kevin: 'كيفن',
+      king: 'كينغ', queen: 'كوين', pro: 'برو', star: 'ستار', love: 'لاف', live: 'لايف'
+    };
+
+    function transliterateEnglishToArabic(str) {
+      let s = str.toLowerCase();
+
+      s = s.replace(/0/g, ' صفر ')
+           .replace(/1/g, ' واحد ')
+           .replace(/2/g, ' اثنين ')
+           .replace(/3/g, ' ثلاثة ')
+           .replace(/4/g, ' اربعة ')
+           .replace(/5/g, ' خمسة ')
+           .replace(/6/g, ' ستة ')
+           .replace(/7/g, ' سبعة ')
+           .replace(/8/g, ' ثمانية ')
+           .replace(/9/g, ' تسعة ');
+
+      const rules = [
+        ['sh', 'ش'], ['ch', 'تش'], ['th', 'ث'], ['ph', 'ف'], ['kh', 'خ'], ['gh', 'غ'],
+        ['oo', 'و'], ['ee', 'ي'], ['ou', 'و'], ['ow', 'او'], ['ai', 'اي'], ['ay', 'اي'],
+        ['a', 'ا'], ['b', 'ب'], ['c', 'ك'], ['d', 'د'], ['e', 'ي'], ['f', 'ف'], ['g', 'غ'],
+        ['h', 'ه'], ['i', 'ي'], ['j', 'ج'], ['k', 'ك'], ['l', 'ل'], ['m', 'م'], ['n', 'ن'],
+        ['o', 'و'], ['p', 'ب'], ['q', 'ق'], ['r', 'ر'], ['s', 'س'], ['t', 'ت'], ['u', 'و'],
+        ['v', 'ف'], ['w', 'و'], ['x', 'كس'], ['y', 'ي'], ['z', 'ز']
+      ];
+
+      for (const [en, ar] of rules) {
+        s = s.split(en).join(ar);
+      }
+
+      // تقليل تكرار الحروف الزائدة
+      s = s.replace(/([ابتثجحخدذرزسشصضطظعغفقكلمنهوي])\1+/g, '$1');
+      return s.replace(/\s+/g, ' ').trim();
+    }
+
+    function formatNameForSpeech(raw) {
+      let s = (raw || '').trim();
+
+      // شيل الإيموجي والرموز الغريبة
+      s = s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ' ');
+      // حول _ . - لمسافات
+      s = s.replace(/[_\-\.\|\/\\]+/g, ' ');
+      s = s.replace(/\s+/g, ' ').trim();
+
+      if (!s) return 'الداعم الغالي';
+
+      // إذا الاسم إنجليزي/أرقام
+      if (/^[A-Za-z0-9\s]+$/.test(s)) {
+        const words = s.split(' ').map(w => {
+          const low = w.toLowerCase();
+          if (COMMON_NAMES[low]) return COMMON_NAMES[low];
+          return transliterateEnglishToArabic(w);
+        });
+        return words.join(' ').trim() || 'الداعم الغالي';
+      }
+
+      return s;
+    }
 
     // 1) لوب الفيديو الأساسي بدون اختفاء
     let activeBase = baseA;
@@ -254,20 +321,18 @@
     }
     setTimeout(preloadGifts, 1000);
 
-    // 3) فك قفل الصوت على الهاتف و Web-to-App
+    // 3) فك قفل الصوت
     const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 
     function unlockAudio() {
       if (audioUnlocked) return;
       audioUnlocked = true;
 
-      // تفعيل مشغل الموسيقى
       bgMusic.play().then(() => {
         bgMusic.pause();
         bgMusic.currentTime = 0;
       }).catch(() => {});
 
-      // تفعيل مشغل الكلام (TTS)
       voiceAudio.src = SILENT_WAV;
       voiceAudio.play().then(() => {
         voiceAudio.pause();
@@ -290,7 +355,7 @@
     const savedUser = localStorage.getItem('tt_user');
     if (savedUser) usernameInput.value = savedUser;
 
-    // 4) تشغيل الكلام عبر ملف MP3 من السيرفر (/tts)
+    // 4) تشغيل الكلام عبر /tts
     function playTtsLine(text) {
       return new Promise(resolve => {
         let done = false;
@@ -303,9 +368,7 @@
           resolve();
         };
 
-        // حد أقصى احتياطي للجملة
-        const safety = setTimeout(finish, 9000);
-
+        const safety = setTimeout(finish, 10000);
         voiceAudio.onended = finish;
         voiceAudio.onerror = finish;
 
@@ -315,7 +378,18 @@
         const p = voiceAudio.play();
         if (p !== undefined) {
           p.catch(() => {
-            // إذا ما قدر يشغل، يكمل بعد مهلة قصيرة
+            // محاولة احتياطية بـ speechSynthesis إذا انفك القفل
+            if ('speechSynthesis' in window) {
+              try {
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'ar-SA';
+                u.onend = finish;
+                u.onerror = finish;
+                window.speechSynthesis.speak(u);
+                return;
+              } catch (e) {}
+            }
             setTimeout(finish, 1800);
           });
         }
@@ -323,21 +397,22 @@
     }
 
     async function runSingSequence(item) {
-      const name = (item.nickname || item.username || 'الداعم الغالي').trim();
+      const displayName = (item.nickname || item.username || 'الداعم الغالي').trim();
+      // ✅ الاسم المحوّل للنطق العربي
+      const spokenName = formatNameForSpeech(displayName);
 
-      banner.innerHTML = `🎤 للداعم: <span style="color:#ffe66d">${name}</span> 🎵`;
+      banner.innerHTML = `🎤 للداعم: <span style="color:#ffe66d">${displayName}</span> 🎵`;
       banner.classList.add('show');
 
-      // الموسيقى بهدوء والكلام فوقها
-      bgMusic.volume = 0.20;
+      bgMusic.volume = 0.18;
       bgMusic.currentTime = 0;
       const mp = bgMusic.play();
       if (mp !== undefined) mp.catch(() => {});
 
-      await playTtsLine(`يا هلا ويا هلا، بالداعم الغالي ${name}!`);
-      await new Promise(r => setTimeout(r, 250));
-      await playTtsLine(`شو هل هدية الحلوة يا ${name}، فرّحت قلبي الصغير!`);
-      await new Promise(r => setTimeout(r, 250));
+      await playTtsLine(`يا هلا ويا هلا، بالداعم الغالي ${spokenName}!`);
+      await new Promise(r => setTimeout(r, 200));
+      await playTtsLine(`شو هل هدية الحلوة يا ${spokenName}، فرّحت قلبي الصغير!`);
+      await new Promise(r => setTimeout(r, 200));
       await playTtsLine(`تِسلم إيديك`);
 
       await new Promise(r => setTimeout(r, 500));
@@ -357,7 +432,6 @@
       giftVideo.classList.remove('visible');
       giftVideo.pause();
 
-      // فيديو الغناء مكتوم عشان ما يتعارض مع الموسيقى والكلام
       giftVideo.loop = isSing;
       giftVideo.muted = isSing ? true : false;
       giftVideo.volume = isSing ? 0 : 1.0;
@@ -400,7 +474,7 @@
       banner.classList.remove('show');
       bgMusic.pause();
       bgMusic.currentTime = 0;
-      bgMusic.volume = 0.24;
+      bgMusic.volume = 0.22;
 
       voiceAudio.pause();
       voiceAudio.currentTime = 0;
