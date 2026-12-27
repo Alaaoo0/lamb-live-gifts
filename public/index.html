@@ -184,7 +184,8 @@
     const connectBtn = document.getElementById('connectBtn');
     const statusText = document.getElementById('statusText');
 
-    bgMusic.volume = 0.22;
+    bgMusic.volume = 0.20;
+    voiceAudio.playbackRate = 1.06; // سرعة حلوة وطبيعية
 
     let audioUnlocked = false;
     let isProcessing = false;
@@ -193,31 +194,28 @@
     baseA.muted = true;
     baseB.muted = true;
 
-    // ==========================================
-    // ✅ تحويل اسم الداعم لنطق عربي سليم
-    // ==========================================
+    // ✅ تحويل الاسم الإنجليزي لنطق عربي سريع ومفهوم
     const COMMON_NAMES = {
       ahmed: 'أحمد', ahmad: 'أحمد', mohamed: 'محمد', mohammed: 'محمد', muhammad: 'محمد',
       ali: 'علي', omar: 'عمر', khaled: 'خالد', hassan: 'حسن', hussein: 'حسين',
-      sara: 'سارة', saraa: 'سارة', nour: 'نور', noor: 'نور', maria: 'ماريا', maryam: 'مريم',
+      sara: 'سارة', nour: 'نور', noor: 'نور', maria: 'ماريا', maryam: 'مريم',
       lina: 'لينا', lama: 'لمى', hala: 'هالة', rania: 'رانيا', dana: 'دانا',
-      nova: 'نوفا', john: 'جون', michael: 'مايكل', david: 'دافيد', kevin: 'كيفن',
-      king: 'كينغ', queen: 'كوين', pro: 'برو', star: 'ستار', love: 'لاف', live: 'لايف'
+      nova: 'نوفا', king: 'كينغ', queen: 'كوين', pro: 'برو', star: 'ستار', love: 'لاف'
     };
 
     function transliterateEnglishToArabic(str) {
       let s = str.toLowerCase();
 
-      s = s.replace(/0/g, ' صفر ')
-           .replace(/1/g, ' واحد ')
-           .replace(/2/g, ' اثنين ')
-           .replace(/3/g, ' ثلاثة ')
-           .replace(/4/g, ' اربعة ')
-           .replace(/5/g, ' خمسة ')
-           .replace(/6/g, ' ستة ')
-           .replace(/7/g, ' سبعة ')
-           .replace(/8/g, ' ثمانية ')
-           .replace(/9/g, ' تسعة ');
+      s = s.replace(/0/g, ' ')
+           .replace(/1/g, ' ')
+           .replace(/2/g, ' ')
+           .replace(/3/g, ' ')
+           .replace(/4/g, ' ')
+           .replace(/5/g, ' ')
+           .replace(/6/g, ' ')
+           .replace(/7/g, ' ')
+           .replace(/8/g, ' ')
+           .replace(/9/g, ' ');
 
       const rules = [
         ['sh', 'ش'], ['ch', 'تش'], ['th', 'ث'], ['ph', 'ف'], ['kh', 'خ'], ['gh', 'غ'],
@@ -232,7 +230,6 @@
         s = s.split(en).join(ar);
       }
 
-      // تقليل تكرار الحروف الزائدة
       s = s.replace(/([ابتثجحخدذرزسشصضطظعغفقكلمنهوي])\1+/g, '$1');
       return s.replace(/\s+/g, ' ').trim();
     }
@@ -240,15 +237,12 @@
     function formatNameForSpeech(raw) {
       let s = (raw || '').trim();
 
-      // شيل الإيموجي والرموز الغريبة
       s = s.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, ' ');
-      // حول _ . - لمسافات
       s = s.replace(/[_\-\.\|\/\\]+/g, ' ');
       s = s.replace(/\s+/g, ' ').trim();
 
       if (!s) return 'الداعم الغالي';
 
-      // إذا الاسم إنجليزي/أرقام
       if (/^[A-Za-z0-9\s]+$/.test(s)) {
         const words = s.split(' ').map(w => {
           const low = w.toLowerCase();
@@ -355,7 +349,7 @@
     const savedUser = localStorage.getItem('tt_user');
     if (savedUser) usernameInput.value = savedUser;
 
-    // 4) تشغيل الكلام عبر /tts
+    // 4) تشغيل الكلام عبر /tts (صوت Zeina السريع)
     function playTtsLine(text) {
       return new Promise(resolve => {
         let done = false;
@@ -368,29 +362,18 @@
           resolve();
         };
 
-        const safety = setTimeout(finish, 10000);
+        const safety = setTimeout(finish, 8000);
         voiceAudio.onended = finish;
         voiceAudio.onerror = finish;
 
+        voiceAudio.playbackRate = 1.06;
         voiceAudio.volume = 1.0;
         voiceAudio.src = '/tts?text=' + encodeURIComponent(text) + '&_=' + Date.now();
 
         const p = voiceAudio.play();
         if (p !== undefined) {
           p.catch(() => {
-            // محاولة احتياطية بـ speechSynthesis إذا انفك القفل
-            if ('speechSynthesis' in window) {
-              try {
-                window.speechSynthesis.cancel();
-                const u = new SpeechSynthesisUtterance(text);
-                u.lang = 'ar-SA';
-                u.onend = finish;
-                u.onerror = finish;
-                window.speechSynthesis.speak(u);
-                return;
-              } catch (e) {}
-            }
-            setTimeout(finish, 1800);
+            setTimeout(finish, 1500);
           });
         }
       });
@@ -398,24 +381,23 @@
 
     async function runSingSequence(item) {
       const displayName = (item.nickname || item.username || 'الداعم الغالي').trim();
-      // ✅ الاسم المحوّل للنطق العربي
       const spokenName = formatNameForSpeech(displayName);
 
       banner.innerHTML = `🎤 للداعم: <span style="color:#ffe66d">${displayName}</span> 🎵`;
       banner.classList.add('show');
 
-      bgMusic.volume = 0.18;
+      bgMusic.volume = 0.16;
       bgMusic.currentTime = 0;
       const mp = bgMusic.play();
       if (mp !== undefined) mp.catch(() => {});
 
       await playTtsLine(`يا هلا ويا هلا، بالداعم الغالي ${spokenName}!`);
-      await new Promise(r => setTimeout(r, 200));
+      await new Promise(r => setTimeout(r, 80));
       await playTtsLine(`شو هل هدية الحلوة يا ${spokenName}، فرّحت قلبي الصغير!`);
-      await new Promise(r => setTimeout(r, 200));
+      await new Promise(r => setTimeout(r, 80));
       await playTtsLine(`تِسلم إيديك`);
 
-      await new Promise(r => setTimeout(r, 500));
+      await new Promise(r => setTimeout(r, 350));
     }
 
     // 5) تشغيل الهدايا بدون اختفاء
@@ -474,7 +456,7 @@
       banner.classList.remove('show');
       bgMusic.pause();
       bgMusic.currentTime = 0;
-      bgMusic.volume = 0.22;
+      bgMusic.volume = 0.20;
 
       voiceAudio.pause();
       voiceAudio.currentTime = 0;
