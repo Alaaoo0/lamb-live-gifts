@@ -11,57 +11,41 @@ const server = app.listen(PORT, () => {
 
 const wss = new WebSocketServer({ server });
 
-// كاش لملفات الصوت
-const ttsCache = new Map();
-
-// ✅ رابط توليد الكلام العربي (TTS) بصوت Zeina الحلو والسريع
+// ✅ رابط توليد الكلام العربي (TTS) كملف MP3
 app.get('/tts', async (req, res) => {
   const text = (req.query.text || '').trim();
   if (!text) return res.status(400).send('No text');
 
   const headers = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36'
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
   };
 
-  // ✅ الترتيب: Zeina أولاً (الأحلى والأسرع)، ثم Maged
+  // 1) محاولة StreamElements (صوت عربي Zeina / Maged)
   const voices = ['Zeina', 'Maged'];
-
   for (const voice of voices) {
-    const cacheKey = `${voice}:${text}`;
-    if (ttsCache.has(cacheKey)) {
-      res.set('Content-Type', 'audio/mpeg');
-      res.set('Cache-Control', 'public, max-age=86400');
-      return res.send(ttsCache.get(cacheKey));
-    }
-
     try {
       const url = `https://api.streamelements.com/kappa/v2/speech?voice=${voice}&text=${encodeURIComponent(text)}`;
       const r = await fetch(url, { headers });
       if (r.ok) {
         const buf = Buffer.from(await r.arrayBuffer());
-        if (buf.length > 1000) {
-          ttsCache.set(cacheKey, buf);
-          res.set('Content-Type', 'audio/mpeg');
-          res.set('Cache-Control', 'public, max-age=86400');
-          return res.send(buf);
-        }
+        res.set('Content-Type', 'audio/mpeg');
+        res.set('Cache-Control', 'public, max-age=3600');
+        return res.send(buf);
       }
     } catch (e) {
       console.log(`TTS ${voice} failed:`, e.message);
     }
   }
 
-  // احتياطي: Google Translate TTS
+  // 2) احتياطي: Google Translate TTS
   try {
     const chunk = text.slice(0, 180);
     const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q=${encodeURIComponent(chunk)}`;
     const gRes = await fetch(gUrl, { headers });
     if (gRes.ok) {
       const buf = Buffer.from(await gRes.arrayBuffer());
-      if (buf.length > 1000) {
-        res.set('Content-Type', 'audio/mpeg');
-        return res.send(buf);
-      }
+      res.set('Content-Type', 'audio/mpeg');
+      return res.send(buf);
     }
   } catch (e) {
     console.log('Google TTS failed:', e.message);
@@ -79,10 +63,12 @@ let isManualDisconnect = false;
 let reconnectTimer = null;
 let isConnecting = false;
 
+// 100 قلب = ضحك
 const HEART_GIFT_NAMES = ['Heart', 'Heart Me', 'Finger Heart', 'قلب'];
 const HEART_THRESHOLD = 100;
 let heartCounter = 0;
 
+// 1000 عملة أو أكثر = غناء باسم الداعم
 const SING_THRESHOLD = 1000;
 const userDiamondCounter = new Map();
 const userCombo = new Map();
