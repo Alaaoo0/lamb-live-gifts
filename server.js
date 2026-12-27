@@ -11,34 +11,36 @@ const server = app.listen(PORT, () => {
 
 const wss = new WebSocketServer({ server });
 
-// كاش لملفات الصوت حتى ما نعيد التوليد كل مرة
+// كاش لملفات الصوت
 const ttsCache = new Map();
 
-// ✅ رابط توليد الكلام العربي (TTS) كملف MP3
+// ✅ رابط توليد الكلام العربي (TTS) بصوت Zeina الحلو والسريع
 app.get('/tts', async (req, res) => {
   const text = (req.query.text || '').trim();
   if (!text) return res.status(400).send('No text');
-
-  if (ttsCache.has(text)) {
-    res.set('Content-Type', 'audio/mpeg');
-    res.set('Cache-Control', 'public, max-age=86400');
-    return res.send(ttsCache.get(text));
-  }
 
   const headers = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36'
   };
 
-  // 1) محاولة StreamElements بأصوات عربية متعددة
-  const voices = ['Hala', 'Zeina', 'Zayd', 'Maged'];
+  // ✅ الترتيب: Zeina أولاً (الأحلى والأسرع)، ثم Maged
+  const voices = ['Zeina', 'Maged'];
+
   for (const voice of voices) {
+    const cacheKey = `${voice}:${text}`;
+    if (ttsCache.has(cacheKey)) {
+      res.set('Content-Type', 'audio/mpeg');
+      res.set('Cache-Control', 'public, max-age=86400');
+      return res.send(ttsCache.get(cacheKey));
+    }
+
     try {
       const url = `https://api.streamelements.com/kappa/v2/speech?voice=${voice}&text=${encodeURIComponent(text)}`;
       const r = await fetch(url, { headers });
       if (r.ok) {
         const buf = Buffer.from(await r.arrayBuffer());
         if (buf.length > 1000) {
-          ttsCache.set(text, buf);
+          ttsCache.set(cacheKey, buf);
           res.set('Content-Type', 'audio/mpeg');
           res.set('Cache-Control', 'public, max-age=86400');
           return res.send(buf);
@@ -49,28 +51,20 @@ app.get('/tts', async (req, res) => {
     }
   }
 
-  // 2) احتياطي: Google Translate TTS (رابطين)
-  const chunk = text.slice(0, 180);
-  const googleUrls = [
-    `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q=${encodeURIComponent(chunk)}`,
-    `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=ar&q=${encodeURIComponent(chunk)}`
-  ];
-
-  for (const gUrl of googleUrls) {
-    try {
-      const gRes = await fetch(gUrl, { headers });
-      if (gRes.ok) {
-        const buf = Buffer.from(await gRes.arrayBuffer());
-        if (buf.length > 1000) {
-          ttsCache.set(text, buf);
-          res.set('Content-Type', 'audio/mpeg');
-          res.set('Cache-Control', 'public, max-age=86400');
-          return res.send(buf);
-        }
+  // احتياطي: Google Translate TTS
+  try {
+    const chunk = text.slice(0, 180);
+    const gUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q=${encodeURIComponent(chunk)}`;
+    const gRes = await fetch(gUrl, { headers });
+    if (gRes.ok) {
+      const buf = Buffer.from(await gRes.arrayBuffer());
+      if (buf.length > 1000) {
+        res.set('Content-Type', 'audio/mpeg');
+        return res.send(buf);
       }
-    } catch (e) {
-      console.log('Google TTS failed:', e.message);
     }
+  } catch (e) {
+    console.log('Google TTS failed:', e.message);
   }
 
   return res.status(500).send('TTS failed');
