@@ -6,45 +6,31 @@
   <title>Lamb Live Gifts</title>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      margin: 0; padding: 0;
-      width: 100vw; height: 100dvh;
+    html { margin: 0; padding: 0; height: 100dvh; overflow: hidden; background: #000; }
+    /* 廿胤丕乇 亘賯賷丕爻 丕賱賴丕鬲賮 */
+    body {
+      margin: 0 auto; padding: 0;
+      width: min(100vw, calc(100dvh * 9 / 16)); height: 100dvh;
+      position: relative; transform: translateZ(0);
       overflow: hidden; background: #000;
-      font-family: 'Arial', sans-serif;
+      font-family: Arial, sans-serif;
       touch-action: manipulation; user-select: none;
     }
-
-    /* ✅ الفيديو الأساسي: خلفية شفافة وبدون Fade مع السواد */
-    .base-video {
-      position: fixed; inset: 0;
-      width: 100vw; height: 100dvh;
-      object-fit: cover;
-      background: transparent;
-      pointer-events: none;
-      will-change: opacity;
+    .base-video, #giftVideo {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      object-fit: contain; background: transparent; pointer-events: none;
     }
-
-    /* فيديو الهدية فوقه */
-    #giftVideo {
-      position: fixed; inset: 0;
-      width: 100vw; height: 100dvh;
-      object-fit: cover; background: transparent;
-      z-index: 5; pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.10s linear;
-    }
+    .base-video { will-change: opacity; }
+    #giftVideo { z-index: 5; opacity: 0; transition: opacity 0.10s linear; }
     #giftVideo.visible { opacity: 1; }
-
     #unmuteBtn {
       position: fixed; top: 12px; left: 8px; z-index: 40;
       background: linear-gradient(135deg, #ff6ec4, #7873f5);
       color: #fff; border: 2px solid #fff; border-radius: 30px;
       padding: 7px 12px; font-size: 12px; font-weight: bold;
-      cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.5);
-      display: none;
+      cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.5); display: none;
     }
     #unmuteBtn.show { display: block; }
-
     #banner {
       position: fixed; bottom: 20%; left: 50%;
       transform: translateX(-50%) scale(0.85);
@@ -55,23 +41,22 @@
       box-shadow: 0 6px 20px rgba(0,0,0,0.5);
       opacity: 0; transition: all 0.35s ease;
       pointer-events: none; text-align: center;
-      border: 2px solid #fff; z-index: 20; max-width: 85vw;
+      border: 2px solid #fff; z-index: 20; max-width: 85%;
     }
     #banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
-
     #giftLegend {
-      position: fixed; top: 12px; right: 8px;
-      width: 132px; max-width: 38vw;
-      background: rgba(10, 10, 18, 0.72);
-      backdrop-filter: blur(6px);
+      position: fixed; top: 12px; right: 8px; width: 132px;
+      zoom: var(--gz, 1);
+      background: rgba(10, 10, 18, 0.72); backdrop-filter: blur(6px);
       border: 1px solid rgba(255,255,255,0.22);
-      border-radius: 12px; padding: 6px;
-      z-index: 25; color: #fff;
+      border-radius: 12px; padding: 6px; z-index: 25; color: #fff;
     }
-    .legend-title {
-      font-size: 10px; text-align: center; color: #ffe66d;
-      margin-bottom: 5px; font-weight: bold;
+    .zoom-row { display: flex; justify-content: center; gap: 6px; margin-bottom: 5px; }
+    .zoom-row button {
+      width: 30px; height: 24px; border: 0; border-radius: 6px;
+      background: rgba(255,255,255,0.2); color: #fff; font-size: 16px;
     }
+    .legend-title { font-size: 10px; text-align: center; color: #ffe66d; margin-bottom: 5px; font-weight: bold; }
     .gift-grid { display: flex; flex-direction: column; gap: 4px; }
     .gift-chip {
       display: flex; align-items: center; gap: 4px;
@@ -85,23 +70,17 @@
     .gift-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
     .gift-name { font-weight: bold; color: #fff; font-size: 9px; white-space: nowrap; }
     .gift-action { color: #bde0ff; font-size: 8px; white-space: nowrap; }
-
     #connectPanel {
       position: fixed; bottom: calc(8px + env(safe-area-inset-bottom));
       left: 50%; transform: translateX(-50%);
-      width: 90vw; max-width: 340px;
-      background: rgba(15, 15, 25, 0.86);
-      backdrop-filter: blur(8px);
+      width: 90%; max-width: 340px;
+      background: rgba(15, 15, 25, 0.86); backdrop-filter: blur(8px);
       border: 1.5px solid rgba(255,255,255,0.25);
-      border-radius: 14px; padding: 8px;
-      z-index: 30; color: #fff;
+      border-radius: 14px; padding: 8px; z-index: 30; color: #fff;
       display: flex; flex-direction: column; gap: 5px;
       transition: opacity 0.3s ease, transform 0.3s ease;
     }
-    #connectPanel.hidden {
-      opacity: 0; pointer-events: none;
-      transform: translateX(-50%) translateY(30px);
-    }
+    #connectPanel.hidden { opacity: 0; pointer-events: none; transform: translateX(-50%) translateY(30px); }
     #connectPanel .row { display: flex; gap: 5px; }
     #usernameInput {
       flex: 1; padding: 7px 8px; border-radius: 9px;
@@ -112,75 +91,62 @@
     #connectBtn {
       padding: 7px 10px; border-radius: 9px; border: none;
       background: linear-gradient(135deg, #ff6ec4, #7873f5);
-      color: #fff; font-size: 12px; font-weight: bold; cursor: pointer;
-      white-space: nowrap;
+      color: #fff; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap;
     }
     #statusText { font-size: 10px; text-align: center; color: #ddd; min-height: 12px; }
     #hintText { font-size: 8.5px; text-align: center; color: #999; }
   </style>
 </head>
 <body>
-  <!-- ✅ بدون loop حتى ما يرجع لأول فريم فجأة أثناء الدمج -->
   <video id="baseA" class="base-video" autoplay muted playsinline preload="auto" src="videos/base.mp4" style="z-index:1; opacity:1;"></video>
   <video id="baseB" class="base-video" muted playsinline preload="auto" src="videos/base.mp4" style="z-index:1; opacity:0;"></video>
   <video id="giftVideo" playsinline preload="auto"></video>
 
   <div id="banner"></div>
-  <button id="unmuteBtn">🔊 تفعيل الصوت</button>
+  <button id="unmuteBtn">馃攰 鬲賮毓賷賱 丕賱氐賵鬲</button>
 
   <div id="giftLegend">
-    <div class="legend-title">🎁 الهدايا:</div>
+    <div class="zoom-row">
+      <button id="zoomOut">鈭�</button>
+      <button id="zoomIn">+</button>
+    </div>
+    <div class="legend-title">馃巵 丕賱賴丿丕賷丕:</div>
     <div class="gift-grid">
-      <div class="gift-chip" data-video="rose.mp4">
-        <span class="gift-emoji">🌹</span>
-        <span class="gift-text"><span class="gift-name">وردة</span><span class="gift-action">ياكل</span></span>
-      </div>
-      <div class="gift-chip" data-video="laugh.mp4">
-        <span class="gift-emoji">❤️</span>
-        <span class="gift-text"><span class="gift-name">100 قلب</span><span class="gift-action">يضحك</span></span>
-      </div>
-      <div class="gift-chip" data-video="kiss.mp4">
-        <span class="gift-emoji">💋</span>
-        <span class="gift-text"><span class="gift-name">بوسة</span><span class="gift-action">بوسة</span></span>
-      </div>
-      <div class="gift-chip" data-video="galaxy.mp4">
-        <span class="gift-emoji">🌌</span>
-        <span class="gift-text"><span class="gift-name">مجرة</span><span class="gift-action">رقص</span></span>
-      </div>
-      <div class="gift-chip" data-video="wipe.mp4">
-        <span class="gift-emoji">🍩</span>
-        <span class="gift-text"><span class="gift-name">دونات</span><span class="gift-action">مسح دموع</span></span>
-      </div>
-      <div class="gift-chip" data-video="crown.mp4">
-        <span class="gift-emoji">👑</span>
-        <span class="gift-text"><span class="gift-name">تاج</span><span class="gift-action">يلبس تاج</span></span>
-      </div>
-      <div class="gift-chip" data-video="sing.mp4" data-type="sing">
-        <span class="gift-emoji">🎤</span>
-        <span class="gift-text"><span class="gift-name">1000 عملة</span><span class="gift-action">يغني</span></span>
-      </div>
+      <div class="gift-chip" data-video="rose.mp4"><span class="gift-emoji">馃尮</span><span class="gift-text"><span class="gift-name">賵乇丿丞</span><span class="gift-action">賷丕賰賱</span></span></div>
+      <div class="gift-chip" data-video="laugh.mp4"><span class="gift-emoji">鉂わ笍</span><span class="gift-text"><span class="gift-name">100 賯賱亘</span><span class="gift-action">賷囟丨賰</span></span></div>
+      <div class="gift-chip" data-video="kiss.mp4"><span class="gift-emoji">馃拫</span><span class="gift-text"><span class="gift-name">亘賵爻丞</span><span class="gift-action">亘賵爻丞</span></span></div>
+      <div class="gift-chip" data-video="galaxy.mp4"><span class="gift-emoji">馃寣</span><span class="gift-text"><span class="gift-name">賲噩乇丞</span><span class="gift-action">乇賯氐</span></span></div>
+      <div class="gift-chip" data-video="wipe.mp4"><span class="gift-emoji">馃崺</span><span class="gift-text"><span class="gift-name">丿賵賳丕鬲</span><span class="gift-action">賲爻丨 丿賲賵毓</span></span></div>
+      <div class="gift-chip" data-video="crown.mp4"><span class="gift-emoji">馃憫</span><span class="gift-text"><span class="gift-name">鬲丕噩</span><span class="gift-action">賷賱亘爻 鬲丕噩</span></span></div>
+      <div class="gift-chip" data-video="sing.mp4" data-type="sing"><span class="gift-emoji">馃帳</span><span class="gift-text"><span class="gift-name">1000 毓賲賱丞</span><span class="gift-action">賷睾賳賷</span></span></div>
     </div>
   </div>
 
   <div id="connectPanel">
     <div class="row">
-      <input id="usernameInput" type="text" placeholder="اسم حساب التيك توك (بدون @)" autocomplete="off" />
-      <button id="connectBtn">ربط الحساب</button>
+      <input id="usernameInput" type="text" placeholder="丕爻賲 丨爻丕亘 丕賱鬲賷賰 鬲賵賰 (亘丿賵賳 @)" autocomplete="off" />
+      <button id="connectBtn">乇亘胤 丕賱丨爻丕亘</button>
     </div>
-    <div id="statusText">أدخلي اسم الحساب للربط</div>
-    <div id="hintText">ضغطتين عالشاشة لإخفاء/إظهار لوحة الربط (الهدايا تضل عاليمين)</div>
+    <div id="statusText">兀丿禺賱賷 丕爻賲 丕賱丨爻丕亘 賱賱乇亘胤</div>
+    <div id="hintText">囟睾胤鬲賷賳 毓丕賱卮丕卮丞 賱廿禺賮丕亍/廿馗賴丕乇 賱賵丨丞 丕賱乇亘胤 (丕賱賴丿丕賷丕 鬲囟賱 毓丕賱賷賲賷賳)</div>
   </div>
 
   <script>
-    const baseA = document.getElementById('baseA');
-    const baseB = document.getElementById('baseB');
-    const giftVideo = document.getElementById('giftVideo');
-    const banner = document.getElementById('banner');
-    const panel = document.getElementById('connectPanel');
-    const unmuteBtn = document.getElementById('unmuteBtn');
-    const usernameInput = document.getElementById('usernameInput');
-    const connectBtn = document.getElementById('connectBtn');
-    const statusText = document.getElementById('statusText');
+    const $ = id => document.getElementById(id);
+    const baseA = $('baseA'), baseB = $('baseB'), giftVideo = $('giftVideo');
+    const banner = $('banner'), panel = $('connectPanel'), unmuteBtn = $('unmuteBtn');
+    const usernameInput = $('usernameInput'), connectBtn = $('connectBtn'), statusText = $('statusText');
+
+    // 鬲賰亘賷乇 賵鬲氐睾賷乇 賯丕卅賲丞 丕賱賴丿丕賷丕
+    let giftZoom = Number(localStorage.getItem('gift_zoom')) || 1;
+    function setZoom(s) {
+      giftZoom = Math.min(1.8, Math.max(0.6, s));
+      $('giftLegend').style.setProperty('--gz', giftZoom);
+      localStorage.setItem('gift_zoom', giftZoom);
+    }
+    $('zoomOut').onclick = () => setZoom(giftZoom - 0.1);
+    $('zoomIn').onclick = () => setZoom(giftZoom + 0.1);
+    setZoom(giftZoom);
 
     const bgMusic = new Audio('/song.mp3');
     bgMusic.loop = true;
@@ -189,24 +155,12 @@
     let audioUnlocked = false;
     let isProcessing = false;
     const queue = [];
-
-    // إخفاء صوت الفيديو الأساسي تماماً
     baseA.muted = true;
     baseB.muted = true;
 
-    // ==========================================
-    // 1) لوب الفيديو الأساسي بدون اختفاء نهائياً
-    // (الفيديو القديم يضل معتم 100% بالخلفية والجديد يطلع فوقه)
-    // ==========================================
-    let activeBase = baseA;
-    let inactiveBase = baseB;
-    let baseSwapping = false;
-    let baseRafId = null;
-
-    baseA.style.zIndex = '1';
-    baseA.style.opacity = '1';
-    baseB.style.zIndex = '1';
-    baseB.style.opacity = '0';
+    // 1) 賱賵亘 丕賱賮賷丿賷賵 丕賱兀爻丕爻賷
+    let activeBase = baseA, inactiveBase = baseB;
+    let baseSwapping = false, baseRafId = null;
 
     function playBaseInitial() {
       baseA.play().catch(() => {});
@@ -220,11 +174,8 @@
       if (baseRafId) cancelAnimationFrame(baseRafId);
       const tick = () => {
         const cur = activeBase;
-        if (cur && !baseSwapping && cur.duration && !isNaN(cur.duration) && cur.duration > 0.8) {
-          const fadeSec = 0.38;
-          if (cur.currentTime >= cur.duration - fadeSec) {
-            triggerBaseCrossfade();
-          }
+        if (cur && !baseSwapping && cur.duration > 0.8 && cur.currentTime >= cur.duration - 0.38) {
+          triggerBaseCrossfade();
         }
         baseRafId = requestAnimationFrame(tick);
       };
@@ -234,51 +185,38 @@
     function triggerBaseCrossfade() {
       if (baseSwapping) return;
       baseSwapping = true;
-
-      const cur = activeBase;
-      const next = inactiveBase;
-      const fadeMs = 380;
+      const cur = activeBase, next = inactiveBase, fadeMs = 380;
 
       next.pause();
       next.currentTime = 0;
       next.style.transition = 'none';
       next.style.opacity = '0';
-      next.style.zIndex = '2'; // ✅ الجديد فوق القديم
-
-      cur.style.zIndex = '1';  // ✅ القديم يبقى معتم 100% بالخلفية
+      next.style.zIndex = '2';
+      cur.style.zIndex = '1';
       cur.style.opacity = '1';
 
       let started = false;
       const beginFade = () => {
         if (started) return;
         started = true;
-
         next.play().catch(() => {});
-
-        // ننتظر فريمين حتى يرسم أول فريم من الجديد فوق القديم
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            next.style.transition = `opacity ${fadeMs}ms linear`;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          next.style.transition = `opacity ${fadeMs}ms linear`;
+          next.style.opacity = '1';
+          setTimeout(() => {
+            cur.pause();
+            cur.currentTime = 0;
+            cur.style.transition = 'none';
+            cur.style.opacity = '0';
+            cur.style.zIndex = '1';
+            next.style.transition = 'none';
             next.style.opacity = '1';
-
-            setTimeout(() => {
-              // بعد ما صار الجديد معتم 100%، نخفي القديم تحته فوراً (بدون أي فراغ)
-              cur.pause();
-              cur.currentTime = 0;
-              cur.style.transition = 'none';
-              cur.style.opacity = '0';
-              cur.style.zIndex = '1';
-
-              next.style.transition = 'none';
-              next.style.opacity = '1';
-              next.style.zIndex = '1';
-
-              activeBase = next;
-              inactiveBase = cur;
-              baseSwapping = false;
-            }, fadeMs + 25);
-          });
-        });
+            next.style.zIndex = '1';
+            activeBase = next;
+            inactiveBase = cur;
+            baseSwapping = false;
+          }, fadeMs + 25);
+        }));
       };
 
       if (next.readyState >= 2) {
@@ -288,14 +226,10 @@
         setTimeout(beginFade, 100);
       }
     }
-
-    // احتياط إذا خلص الفيديو قبل ما يوصل rAF
     baseA.addEventListener('ended', () => { if (activeBase === baseA) triggerBaseCrossfade(); });
     baseB.addEventListener('ended', () => { if (activeBase === baseB) triggerBaseCrossfade(); });
 
-    // ==========================================
-    // 2) Preload فيديوهات الهدايا
-    // ==========================================
+    // 2) 鬲丨賲賷賱 賮賷丿賷賵賴丕鬲 丕賱賴丿丕賷丕 賲爻亘賯丕賸
     const giftFiles = ['rose.mp4', 'laugh.mp4', 'kiss.mp4', 'galaxy.mp4', 'wipe.mp4', 'crown.mp4', 'sing.mp4'];
     function preloadGifts() {
       giftFiles.forEach(file => {
@@ -310,50 +244,33 @@
     }
     setTimeout(preloadGifts, 1000);
 
-    // ==========================================
-    // 3) فك قفل الصوت على الهاتف
-    // ==========================================
+    // 3) 賮賰 賯賮賱 丕賱氐賵鬲 毓賱賶 丕賱賴丕鬲賮
     function unlockAudio() {
       if (audioUnlocked) return;
       audioUnlocked = true;
-
       bgMusic.play().then(() => {
         bgMusic.pause();
         bgMusic.currentTime = 0;
       }).catch(() => {});
-
       if ('speechSynthesis' in window) {
-        const u = new SpeechSynthesisUtterance('');
-        window.speechSynthesis.speak(u);
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(''));
       }
-
       unmuteBtn.classList.remove('show');
     }
-
-    unmuteBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      unlockAudio();
-    });
+    unmuteBtn.addEventListener('click', e => { e.stopPropagation(); unlockAudio(); });
     window.addEventListener('pointerdown', unlockAudio, { once: true });
     window.addEventListener('touchstart', unlockAudio, { once: true });
-    setTimeout(() => {
-      if (!audioUnlocked) unmuteBtn.classList.add('show');
-    }, 800);
+    setTimeout(() => { if (!audioUnlocked) unmuteBtn.classList.add('show'); }, 800);
 
     const savedUser = localStorage.getItem('tt_user');
     if (savedUser) usernameInput.value = savedUser;
 
-    // ==========================================
-    // 4) الصوت العربي + كلام الداعم
-    // ==========================================
+    // 4) 丕賱氐賵鬲 丕賱毓乇亘賷
     let arabicVoice = null;
     function loadVoices() {
       const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-      arabicVoice =
-        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar-lb')) ||
-        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar-sy')) ||
-        voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar')) ||
-        null;
+      const find = p => voices.find(v => v.lang && v.lang.toLowerCase().startsWith(p));
+      arabicVoice = find('ar-lb') || find('ar-sy') || find('ar') || null;
     }
     if ('speechSynthesis' in window) {
       loadVoices();
@@ -376,9 +293,12 @@
     }
 
     async function runSingSequence(item) {
-      const name = (item.nickname || item.username || 'الداعم الغالي').trim();
-
-      banner.innerHTML = `🎤 للداعم: <span style="color:#ffe66d">${name}</span> 🎵`;
+      const name = (item.nickname || item.username || '丕賱丿丕毓賲 丕賱睾丕賱賷').trim();
+      // 丕賱丕爻賲 亘賷賳丨胤 賰賳氐 丨鬲賶 賲丕 丨丿丕 賷丨賯賳 賰賵丿 亘丕爻賲賴
+      const span = document.createElement('span');
+      span.style.color = '#ffe66d';
+      span.textContent = name;
+      banner.replaceChildren('馃帳 賱賱丿丕毓賲: ', span, ' 馃幍');
       banner.classList.add('show');
 
       bgMusic.currentTime = 0;
@@ -388,36 +308,27 @@
         await new Promise(r => setTimeout(r, 3500));
         return;
       }
-
       window.speechSynthesis.cancel();
-
-      await speakLine(`يا هلا ويا هلا، بالداعم الغالي ${name}!`, 1.4, 0.95);
-      await speakLine(`شو هل هدية الحلوة يا ${name}، فرّحت قلبي الصغير!`, 1.45, 0.95);
-      await speakLine(`تِسلم إيديك`, 1.4, 0.95);
-
+      await speakLine(`賷丕 賴賱丕 賵賷丕 賴賱丕貙 亘丕賱丿丕毓賲 丕賱睾丕賱賷 ${name}!`, 1.4);
+      await speakLine(`卮賵 賴賱 賴丿賷丞 丕賱丨賱賵丞 賷丕 ${name}貙 賮乇賾丨鬲 賯賱亘賷 丕賱氐睾賷乇!`, 1.45);
+      await speakLine(`鬲賽爻賱賲 廿賷丿賷賰`, 1.4);
       await new Promise(r => setTimeout(r, 350));
     }
 
-    // ==========================================
-    // 5) تشغيل الهدايا بدون اختفاء
-    // ==========================================
+    // 5) 鬲卮睾賷賱 丕賱賴丿丕賷丕
     function processQueue() {
       if (isProcessing || queue.length === 0) return;
       isProcessing = true;
-
       const item = queue.shift();
       const isSing = item.type === 'sing';
 
       giftVideo.onended = null;
       giftVideo.onerror = null;
-
       giftVideo.classList.remove('visible');
       giftVideo.pause();
       giftVideo.loop = false;
-
-      giftVideo.muted = isSing ? true : false;
+      giftVideo.muted = isSing;
       giftVideo.volume = isSing ? 0 : 1.0;
-
       giftVideo.src = 'videos/' + item.video;
       giftVideo.currentTime = 0;
       giftVideo.load();
@@ -426,21 +337,13 @@
       const startGift = () => {
         if (started) return;
         started = true;
-
         giftVideo.classList.add('visible');
-
+        giftVideo.loop = isSing;
+        giftVideo.play().catch(() => {});
         if (isSing) {
-          giftVideo.loop = true;
-          giftVideo.play().catch(() => {});
-          runSingSequence(item).then(() => {
-            finishGift();
-          });
+          runSingSequence(item).then(finishGift);
         } else {
-          giftVideo.loop = false;
-          giftVideo.play().catch(() => {});
-          giftVideo.onended = () => {
-            finishGift();
-          };
+          giftVideo.onended = finishGift;
         }
       };
 
@@ -457,31 +360,24 @@
       bgMusic.pause();
       bgMusic.currentTime = 0;
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-
       giftVideo.classList.remove('visible');
-
       setTimeout(() => {
         giftVideo.pause();
         giftVideo.loop = false;
         giftVideo.onended = null;
         isProcessing = false;
-        if (queue.length > 0) {
-          processQueue();
-        }
+        if (queue.length > 0) processQueue();
       }, 150);
     }
 
     document.querySelectorAll('.gift-chip').forEach(chip => {
-      chip.addEventListener('click', (e) => {
+      chip.addEventListener('click', e => {
         e.stopPropagation();
         unlockAudio();
-
-        const v = chip.dataset.video;
-        const isSing = chip.dataset.type === 'sing';
         queue.push({
-          type: isSing ? 'sing' : 'gift',
-          video: v,
-          nickname: 'داعم تجربة',
+          type: chip.dataset.type === 'sing' ? 'sing' : 'gift',
+          video: chip.dataset.video,
+          nickname: '丿丕毓賲 鬲噩乇亘丞',
           username: 'tester'
         });
         processQueue();
@@ -492,8 +388,7 @@
     function connectWS() {
       const wsProtocol = location.protocol === 'https:' ? 'wss://' : 'ws://';
       ws = new WebSocket(wsProtocol + location.host);
-
-      ws.onmessage = (event) => {
+      ws.onmessage = event => {
         const data = JSON.parse(event.data);
         if (data.type === 'status') {
           statusText.textContent = data.message || '';
@@ -503,9 +398,8 @@
           processQueue();
         }
       };
-
       ws.onclose = () => {
-        statusText.textContent = 'إعادة الاتصال بالسيرفر...';
+        statusText.textContent = '廿毓丕丿丞 丕賱丕鬲氐丕賱 亘丕賱爻賷乇賮乇...';
         statusText.style.color = '#ff6b6b';
         setTimeout(connectWS, 3000);
       };
@@ -514,27 +408,24 @@
 
     connectBtn.addEventListener('click', () => {
       unlockAudio();
-
       const username = usernameInput.value.trim().replace(/^@/, '');
       if (!username) {
-        statusText.textContent = 'اكتبي اسم الحساب أولاً';
+        statusText.textContent = '丕賰鬲亘賷 丕爻賲 丕賱丨爻丕亘 兀賵賱丕賸';
         return;
       }
       localStorage.setItem('tt_user', username);
       usernameInput.blur();
-
       if (ws && ws.readyState === 1) {
         ws.send(JSON.stringify({ type: 'connect', username }));
       } else {
-        statusText.textContent = 'جاري الاتصال بالسيرفر...';
+        statusText.textContent = '噩丕乇賷 丕賱丕鬲氐丕賱 亘丕賱爻賷乇賮乇...';
       }
     });
 
     let lastTap = 0;
-    document.addEventListener('click', (e) => {
+    document.addEventListener('click', e => {
       const tag = e.target.tagName;
       if (tag === 'INPUT' || tag === 'BUTTON' || e.target.closest('.gift-chip')) return;
-
       const now = Date.now();
       if (now - lastTap < 350) {
         panel.classList.toggle('hidden');
