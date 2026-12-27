@@ -152,7 +152,9 @@ function handleChat(data) {
   if (Date.now() - lastWave < 15000) return;
   lastWave = Date.now();
 
-  broadcast({ type: 'gift', video: 'wave.mp4' });
+  const u = data.user || {};
+  const name = u.nickname || data.nickname || u.uniqueId || data.uniqueId || '';
+  broadcast({ type: 'gift', video: 'wave.mp4', greet: name });
 }
 
 function scheduleReconnect(username) {
