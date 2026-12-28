@@ -292,7 +292,7 @@
       });
     }
 
-    async function runSingSequence(item) {
+    async function runSingSequence(item, id) {
       const name = (item.nickname || item.username || '\u0627\u0644\u062f\u0627\u0639\u0645 \u0627\u0644\u063a\u0627\u0644\u064a').trim();
       // \u0627\u0644\u0627\u0633\u0645 \u0628\u064a\u0646\u062d\u0637 \u0643\u0646\u0635 \u062d\u062a\u0649 \u0645\u0627 \u062d\u062f\u0627 \u064a\u062d\u0642\u0646 \u0643\u0648\u062f \u0628\u0627\u0633\u0645\u0647
       const span = document.createElement('span');
@@ -309,39 +309,70 @@
         return;
       }
       window.speechSynthesis.cancel();
+      if (id !== playId) return;
       await speakLine(`\u064a\u0627 \u0647\u0644\u0627 \u0648\u064a\u0627 \u0647\u0644\u0627\u060c \u0628\u0627\u0644\u062f\u0627\u0639\u0645 \u0627\u0644\u063a\u0627\u0644\u064a ${name}!`, 1.4);
+      if (id !== playId) return;
       await speakLine(`\u0634\u0648 \u0647\u0644 \u0647\u062f\u064a\u0629 \u0627\u0644\u062d\u0644\u0648\u0629 \u064a\u0627 ${name}\u060c \u0641\u0631\u0651\u062d\u062a \u0642\u0644\u0628\u064a \u0627\u0644\u0635\u063a\u064a\u0631!`, 1.45);
+      if (id !== playId) return;
       await speakLine(`\u062a\u0650\u0633\u0644\u0645 \u0625\u064a\u062f\u064a\u0643`, 1.4);
       await new Promise(r => setTimeout(r, 350));
     }
 
     // 5) \u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u0647\u062f\u0627\u064a\u0627
+    // \u0627\u0644\u0623\u063a\u0644\u0649 \u0628\u064a\u0648\u0642\u0641 \u0627\u0644\u0623\u0631\u062e\u0635\u060c \u0648\u0627\u0644\u0645\u062a\u0633\u0627\u0648\u064a \u0628\u064a\u0633\u062a\u0646\u0649 \u062f\u0648\u0631\u0647
+    const PRICES = { 'rose.mp4': 1, 'kiss.mp4': 1, 'wipe.mp4': 30, 'crown.mp4': 99, 'laugh.mp4': 100, 'galaxy.mp4': 1000, 'sing.mp4': 1000, 'wave.mp4': 0 };
+    let current = null, playId = 0;
+
+    function enqueue(item) {
+      if (!item.value) item.value = PRICES[item.video] || 0;
+      let i = queue.findIndex(q => q.value < item.value);
+      queue.splice(i < 0 ? queue.length : i, 0, item);
+      if (current && item.value > current.value) {
+        // \u0627\u0644\u0647\u062f\u064a\u0629 \u0627\u0644\u0645\u0648\u0642\u0648\u0641\u0629 \u0628\u062a\u0631\u062c\u0639 \u0644\u0623\u0648\u0644 \u062f\u0648\u0631\u0647\u0627
+        i = queue.findIndex(q => q.value <= current.value);
+        queue.splice(i < 0 ? queue.length : i, 0, current);
+        stopCurrent();
+      }
+      processQueue();
+    }
+
+    function stopCurrent() {
+      playId++;
+      current = null;
+      isProcessing = false;
+      giftVideo.onended = null;
+      giftVideo.pause();
+      banner.classList.remove('show');
+      bgMusic.pause();
+      bgMusic.currentTime = 0;
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
     function processQueue() {
       if (isProcessing || queue.length === 0) return;
       isProcessing = true;
-      const item = queue.shift();
+      const item = current = queue.shift();
+      const id = ++playId;
+      const done = () => { if (id === playId) finishGift(); };
       const isSing = item.type === 'sing';
 
       giftVideo.onended = null;
-      giftVideo.onerror = null;
       giftVideo.classList.remove('visible');
       giftVideo.pause();
-      giftVideo.loop = false;
       giftVideo.muted = isSing || !!item.greet;
       giftVideo.volume = isSing ? 0 : 1.0;
+      giftVideo.loop = isSing;
       giftVideo.src = 'videos/' + item.video;
-      giftVideo.currentTime = 0;
       giftVideo.load();
 
       let started = false;
       const startGift = () => {
-        if (started) return;
+        if (started || id !== playId) return;
         started = true;
         giftVideo.classList.add('visible');
-        giftVideo.loop = isSing;
         giftVideo.play().catch(() => {});
         if (isSing) {
-          runSingSequence(item).then(finishGift);
+          runSingSequence(item, id).then(done);
         } else if (item.greet) {
           banner.textContent = '\ud83d\udc4b \u0623\u0647\u0644\u0627 ' + item.greet;
           banner.classList.add('show');
@@ -350,9 +381,9 @@
             speakLine('\u0623\u0647\u0644\u0627 \u0648\u0633\u0647\u0644\u0627 ' + item.greet),
             new Promise(r => setTimeout(r, 6000))
           ]);
-          Promise.all([ended, said]).then(finishGift);
+          Promise.all([ended, said]).then(done);
         } else {
-          giftVideo.onended = finishGift;
+          giftVideo.onended = done;
         }
       };
 
@@ -365,31 +396,21 @@
     }
 
     function finishGift() {
-      banner.classList.remove('show');
-      bgMusic.pause();
-      bgMusic.currentTime = 0;
-      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      stopCurrent();
       giftVideo.classList.remove('visible');
-      setTimeout(() => {
-        giftVideo.pause();
-        giftVideo.loop = false;
-        giftVideo.onended = null;
-        isProcessing = false;
-        if (queue.length > 0) processQueue();
-      }, 150);
+      setTimeout(processQueue, 150);
     }
 
     document.querySelectorAll('.gift-chip').forEach(chip => {
       chip.addEventListener('click', e => {
         e.stopPropagation();
         unlockAudio();
-        queue.push({
+        enqueue({
           type: chip.dataset.type === 'sing' ? 'sing' : 'gift',
           video: chip.dataset.video,
           nickname: '\u062f\u0627\u0639\u0645 \u062a\u062c\u0631\u0628\u0629',
           username: 'tester'
         });
-        processQueue();
       });
     });
 
@@ -403,8 +424,7 @@
           statusText.textContent = data.message || '';
           statusText.style.color = data.connected ? '#7dff9b' : '#ffd166';
         } else if (data.video) {
-          queue.push(data);
-          processQueue();
+          enqueue(data);
         }
       };
       ws.onclose = () => {
