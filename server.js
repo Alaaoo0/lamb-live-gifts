@@ -29,6 +29,7 @@ let heartCounter = 0;
 const SING_THRESHOLD = 1000;
 const userDiamondCounter = new Map();
 const userCombo = new Map();
+const plays = new Map();
 
 let ConnectionClass = null;
 
@@ -101,7 +102,7 @@ function handleGift(data) {
     if (heartCounter >= HEART_THRESHOLD) {
       heartCounter = 0;
       userCombo.clear();
-      broadcast({ type: 'gift', gift: 'Heart x100', video: 'laugh.mp4' });
+      broadcast({ type: 'gift', gift: 'Heart x100', video: 'laugh.mp4', value: 100 });
     }
 
     if (data.repeatEnd) userCombo.delete(user);
@@ -122,6 +123,7 @@ function handleGift(data) {
       type: 'sing',
       gift: giftName,
       video: 'sing.mp4',
+      value: Math.max(comboValue, SING_THRESHOLD),
       username: uniqueId,
       nickname: nickname
     });
@@ -137,7 +139,16 @@ function handleGift(data) {
     k => k.toLowerCase() === giftName.toLowerCase()
   );
   if (matchedKey) {
-    broadcast({ type: 'gift', gift: giftName, video: giftMap[matchedKey] });
+    // \u062d\u062f \u0623\u0642\u0635\u0649 10 \u0645\u0631\u0627\u062a \u0644\u0644\u0633\u0644\u0633\u0644\u0629 \u0627\u0644\u0648\u0627\u062d\u062f\u0629
+    const key = user + ':' + matchedKey;
+    let prev = plays.get(key) || 0;
+    if (repeatCount < prev || (repeatCount === prev && !data.repeatEnd)) prev = 0;
+    plays.set(key, repeatCount);
+    if (data.repeatEnd) plays.delete(key);
+    const times = Math.min(repeatCount, 10) - Math.min(prev, 10);
+    for (let i = 0; i < times; i++) {
+      broadcast({ type: 'gift', gift: giftName, video: giftMap[matchedKey], value: diamonds });
+    }
   }
 }
 
